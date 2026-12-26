@@ -23,18 +23,19 @@ export function EventTime({ event }) {
 
 export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, addEvent }) {
   const { data, error } = schedule
-  const { entries, lanes } = layoutDay(data?.events || [])
+  const scale = 2
+  const { entries, lanes } = layoutDay(data?.events || [], 44 / scale)
   const travelEntries = entries.filter(({ event }) => commute(event))
   const ticks = Array.from({ length: 48 }, (_, i) => i * 30)
-  const scale = 4.4
+  const currentTime = nowInJapan(now).slice(11, 16)
+  const currentMinute = minutesAt(currentTime)
   const viewport = useRef(null)
   const positionedDate = useRef(null)
   useLayoutEffect(() => {
-    if (!data || positionedDate.current === date) return
-    const anchor = entries[0]?.start ?? minutesAt(nowInJapan(now).slice(11, 16))
-    viewport.current.scrollTop = Math.floor(anchor / 30) * 30 * scale
+    if (positionedDate.current === date) return
+    viewport.current.scrollTop = Math.max(0, (Math.floor(currentMinute / 30) * 30 - 30) * scale)
     positionedDate.current = date
-  }, [data, date, entries, now])
+  }, [date, currentMinute])
   return <>
     <header className="screen-heading"><h1>{dateHeading(date)}</h1><button className="icon-button" aria-label="カレンダーを開く" onClick={onCalendar}><Icon name="calendar"/></button></header>
     {error && <p role="alert" className="error">{error}</p>}
@@ -49,23 +50,29 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
       {ticks.map(tick => <div className="timeline-tick" key={tick} style={{ top: tick * scale }}>
         <button aria-label={clockAt(tick) + 'に予定を追加'} onClick={() => addEvent(tick)}>{clockAt(tick)}</button>
       </div>)}
+      <div className="timeline-now" style={{ top: currentMinute * scale }}>
+        <time aria-label={'現在時刻 ' + currentTime}>{currentTime}</time>
+      </div>
       <div className="timeline-events">
         {travelEntries.map(({ event, start, end }) => <div className="travel-band" key={event.id} style={{ top: start * scale, height: (end - start) * scale }}>
           <button onClick={() => onEvent(event, data.events)} aria-label={`${event.title} ${event.start_time}–${event.end_time}`}><Icon name="train" size={21}/></button>
           <span><strong>{event.title}</strong><EventTime event={event}/></span>
         </div>)}
-        {entries.map(({ event, start: from, end: until, lane }) => {
+        {entries.map(({ event, start: from, end: until, targetStart, targetEnd, lane }) => {
           if (commute(event)) return null
           const task = tasks.find(t => t.id === event.task_id)
-          const onTravel = lane === 0 && travelEntries.some(entry => entry.start < until && from < entry.end)
+          const onTravel = lane === 0 && travelEntries.some(entry => entry.start < targetEnd && targetStart < entry.end)
           const inset = onTravel ? `min(44px, ${35 / lanes}%)` : '0px'
           return <button key={event.id}
-            className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''}`}
-            style={{ top: from * scale, height: (until - from) * scale,
+            className="timeline-hit"
+            style={{ top: targetStart * scale, height: (targetEnd - targetStart) * scale,
               left: `calc(${lane * 100 / lanes}% + ${inset})`,
               width: `calc(${100 / lanes}% - ${inset})` }}
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
-            <span><strong>{task?.title || event.title}</strong><EventTime event={event}/></span>
+            <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''}`}
+              style={{ top: (from - targetStart) * scale, height: (until - from) * scale }}>
+              <strong>{task?.title || event.title}</strong>{until - from >= 16 && <EventTime event={event}/>}
+            </span>
           </button>
         })}
       </div>

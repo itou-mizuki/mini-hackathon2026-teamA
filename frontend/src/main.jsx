@@ -179,11 +179,14 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate }) {
     {monthly.data && <div className="calendar-grid">
       {['月','火','水','木','金','土','日'].map(d => <span key={d} className="weekday">{d}</span>)}
       {Array.from({ length: offset }, (_, i) => <span key={'blank' + i}/>)}
-      {monthly.data.days.map(d => <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
-        <span className="date-number">{Number(d.date.slice(-2))}</span>
-        {d.events.slice(0, 2).map(event => <span className="calendar-chip" key={event.id}>{shortTitle(title(event), 5)}</span>)}
-        {d.events.length > 2 && <small>+{d.events.length - 2}件</small>}
-      </button>)}
+      {monthly.data.days.map(d => {
+        const preview = d.events.find(event => event.task_id) || d.events[0]
+        return <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
+          <span className="date-number">{Number(d.date.slice(-2))}</span>
+          {preview && <span className="calendar-chip">{shortTitle(title(preview), 5)}</span>}
+          {d.events.length > 1 && <small>+{d.events.length - 1}件</small>}
+        </button>
+      })}
     </div>}
     <section className="day-panel"><div className="section-heading"><h2>{dateHeading(date)}</h2><button className="icon-button" aria-label="予定を追加" onClick={() => edit('events', { date })}><Icon name="plus"/></button></div>
       {daily.error && <p className="error" role="alert">{daily.error}</p>}
@@ -363,17 +366,24 @@ function Workspace({ user, mode, changeMode, logout }) {
           return <><header className="screen-heading"><h1>{label}</h1>
             <button className="icon-button" aria-label={label + 'を追加'} onClick={() => edit(type)}><Icon name="plus"/></button></header>
             <p className="section-intro">{page === 'memo' ? '気になることを書き出して、次の行動に変えましょう。' : '大学やサークルなど、タスクを分類します。'}</p>
-            <div className="cards">{data[type].map(item => <div className="item-card" key={item.id}>
-              <div className="section-heading"><div className="card-heading"><Icon name={page}/><button className="card-title" onClick={() => page === 'memo' ? edit(type, item) : viewCommunityTasks(item)}>{item.title || item.name || 'メモ'}</button></div>
-                {page === 'community' && <span className="community-count">未完了 {data.tasks.filter(task => !task.is_completed && task.community?.id === item.id).length}件</span>}
-              </div>
-              {page === 'memo' ? <><p className="memo-body">{item.body}</p><div className="card-actions">
-                <button className="secondary" onClick={() => convertNote(item)}>タスク化</button>
-                <button className="text-button" onClick={() => setModal({ type: 'suggestions', item })}>AIで分解</button>
-              </div></> : <div className="card-actions">
+            <div className="cards">{data[type].map(item => <div className={page === 'memo' ? 'item-card memo-card' : 'item-card'} key={item.id}>
+              {page === 'memo' ? <>
+                <button className="memo-open" aria-label={item.title || 'メモを編集'} onClick={() => edit(type, item)}>
+                  <span className="card-heading"><Icon name="memo" size={18}/><strong>{item.title || 'メモ'}</strong></span>
+                  <span className="memo-body">{item.body}</span>
+                </button>
+                <div className="card-actions">
+                  <button className="primary" onClick={() => convertNote(item)}>タスク化</button>
+                  <button className="text-button memo-ai" onClick={() => setModal({ type: 'suggestions', item })}>AIで分解</button>
+                </div>
+              </> : <>
+                <div className="section-heading"><div className="card-heading"><Icon name={page}/><button className="card-title" onClick={() => viewCommunityTasks(item)}>{item.name}</button></div>
+                  <span className="community-count">未完了 {data.tasks.filter(task => !task.is_completed && task.community?.id === item.id).length}件</span>
+                </div><div className="card-actions">
                 {item.role === 'owner' && <button className="secondary" aria-label={item.name + 'を編集'} onClick={() => edit(type, item)}>編集</button>}
                 <button className="text-button" aria-label={item.name + 'の共有設定'} onClick={() => setModal({ type: 'detail', item })}>共有設定</button>
-              </div>}
+                </div>
+              </>}
             </div>)}</div>
             {!loading && !data[type].length && <div className="empty-state"><button className="primary" onClick={() => edit(type)}>{label}を作成</button></div>}
             {page === 'community' && <details className="invite-details"><summary>招待コードで参加</summary>
@@ -412,6 +422,18 @@ function App() {
   const [user, setUser] = useState(null)
   const [ready, setReady] = useState(false)
   const [authError, setAuthError] = useState('')
+  useEffect(() => {
+    const root = document.documentElement
+    const keyboard = event => { if (event.key === 'Tab') root.dataset.keyboardFocus = 'true' }
+    const pointer = () => { delete root.dataset.keyboardFocus }
+    document.addEventListener('keydown', keyboard)
+    document.addEventListener('pointerdown', pointer)
+    return () => {
+      document.removeEventListener('keydown', keyboard)
+      document.removeEventListener('pointerdown', pointer)
+      pointer()
+    }
+  }, [])
   useEffect(() => {
     let live = true
     setReady(false)

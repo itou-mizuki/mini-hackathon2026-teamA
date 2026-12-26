@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { getMode, send } from './api'
 import { Icon } from './icons'
 import { dueTimestamp, nowInJapan, urgency } from './schedule'
@@ -8,6 +8,7 @@ function Field({ icon, label, children }) {
 }
 
 export function TaskEditor({ task, initialCommunity, draftNote, data, user, close, save, remove, toggle, schedule, execute }) {
+  const formId = useId()
   const due = task?.due_at ? nowInJapan(Date.parse(task.due_at)) : ''
   const noteTitle = (draftNote?.title || draftNote?.body.trim().split(/\r?\n/, 1)[0] || '').slice(0, 100)
   const [form, setForm] = useState({
@@ -69,6 +70,7 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
   }
   return <section className="task-editor" role="dialog" aria-modal="true" aria-label={task ? 'タスクを編集' : 'タスクを追加'}>
     <header className="screen-heading"><button className="back-button" aria-label="戻る" onClick={close}><Icon name="back"/></button><h1>{task ? 'タスクを編集' : 'タスクを追加'}</h1></header>
+    <div className="editor-scroll">
     {draftNote && <p className="linked-note"><Icon name="memo" size={16}/>メモから作成</p>}
     {!task && !draftNote && <div className="source-buttons">
       <button onClick={() => { setSource(source === 'image' ? '' : 'image'); setIdeas(null) }}><Icon name="camera"/>スクショから</button>
@@ -86,7 +88,7 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
       <button className="secondary" disabled={busy || (!(source === 'note' && note) && !text.trim())} onClick={generate}>{busy ? '取得中…' : '分解案を取得'}</button>
       {ideas && (ideas.length ? ideas.map((idea, i) => <button key={i} className="notice" onClick={() => adopt(idea)}>{idea.title} <Icon name="arrow" size={16}/></button>) : <p>分解案はありません。</p>)}
     </section>}
-    <form className="editor-form" onSubmit={submit}>
+    <form id={formId} className="editor-form" onSubmit={submit}>
       <Field icon="pen" label="タイトル"><input aria-label="タイトル" required maxLength={100} placeholder="タスク名を入力" {...bind('title')}/></Field>
       <Field icon="community" label="コミュニティ"><select aria-label="コミュニティ" disabled={!canMove} {...bind('community')}>
         <option value="">個人</option>{data.communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -99,7 +101,12 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
         })}>作成</button></div>}
       </Field>
       <Field icon="calendar" label="締切"><div className="inline-fields"><input aria-label="締切日" type="date" {...bind('date')}/><input aria-label="締切時刻（任意）" type="time" disabled={!form.date} {...bind('time')}/></div></Field>
-      <Field icon="clock" label="作業時間"><input aria-label="作業時間（分）" type="number" min={1} max={1440} placeholder="分で入力" {...bind('minutes')}/></Field>
+      <Field icon="clock" label="作業時間">
+        <input aria-label="作業時間（分）" type="number" min={1} max={1440} placeholder="分で入力" {...bind('minutes')}/>
+        <div className="duration-options" role="group" aria-label="作業時間の選択肢">
+          {[5, 10, 15, 30, 60].map(minutes => <button key={minutes} type="button" aria-pressed={Number(form.minutes) === minutes} onClick={() => update('minutes', String(minutes))}>{minutes}分</button>)}
+        </div>
+      </Field>
       <Field icon="star" label="重要度"><div className="stars" role="group" aria-label="重要度">
         {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={value + '段階'} aria-pressed={Number(form.importance) === value} className={value <= Number(form.importance) ? 'filled' : ''} onClick={() => update('importance', value)}><Icon name="star"/></button>)}
       </div></Field>
@@ -108,8 +115,6 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
         <label>通知時刻<input type="datetime-local" {...bind('remind')}/></label>
         <label>関連メモ<select {...bind('note')}><option value="">なし</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>
       </details>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary editor-submit" disabled={busy || form.community === 'new' || !form.title.trim()}>{busy ? '処理中…' : task ? '保存する' : '追加'}</button>
       {task && <div className="task-actions">
         {!task.is_completed && <button type="button" className="secondary" onClick={() => execute(task)}>タスクを始める</button>}
         <button type="button" className="secondary" onClick={() => schedule(task)}>実行予定を追加</button>
@@ -117,5 +122,10 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
         <button type="button" className="delete" disabled={busy} onClick={() => { if (window.confirm('タスクを削除しますか？')) run(async () => { await remove('tasks', task); close() }) }}>削除</button>
       </div>}
     </form>
+    </div>
+    <footer className="editor-footer">
+      {error && <p className="error" role="alert">{error}</p>}
+      <button form={formId} className="primary editor-submit" disabled={busy || form.community === 'new' || !form.title.trim()}>{busy ? '処理中…' : task ? '保存する' : '追加'}</button>
+    </footer>
   </section>
 }

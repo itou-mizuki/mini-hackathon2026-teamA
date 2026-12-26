@@ -27,3 +27,19 @@ test('timeline shares clock coordinates and keeps travel behind overlapping task
   assert.equal(end - start, 60)
   assert.equal(lanes, 2)
 })
+
+test('compact cards keep their real times while short adjacent targets get separate lanes', () => {
+  const { entries } = layoutDay([
+    { title: '移動', start_time: '08:00', end_time: '09:00' },
+    { title: '短い作業', start_time: '08:00', end_time: '08:10', task_id: 1 },
+    { title: '次の作業', start_time: '08:10', end_time: '08:30', task_id: 2 },
+    { title: '深夜の予定', start_time: '23:55', end_time: '23:59', task_id: 3 },
+  ], 22)
+  const [, short, next, late] = entries
+  assert.equal(short.end - short.start, 10)
+  assert.equal(next.start, short.end)
+  assert.equal(short.targetEnd - short.targetStart, 22)
+  assert.notEqual(short.lane, next.lane)
+  assert.equal(late.targetEnd, 1440)
+  assert.equal(late.targetEnd - late.targetStart, 22)
+})

@@ -47,19 +47,22 @@ export const dateHeading = date => new Intl.DateTimeFormat('ja-JP', {
 }).format(new Date(date + 'T00:00:00+09:00')).replace(/\((.)\)/, ' ($1)')
 
 // Use the same scale for card offsets, durations, and the clock axis.
-export function layoutDay(events) {
+export function layoutDay(events, minTargetMinutes = 0) {
   const sorted = events.filter(event => duration(event) > 0).sort((a, b) => minutesAt(a.start_time) - minutesAt(b.start_time))
   const lanes = []
   const entries = sorted.map(event => {
     const start = minutesAt(event.start_time)
     const end = minutesAt(event.end_time)
+    const targetLength = Math.max(end - start, minTargetMinutes)
+    const targetStart = Math.min(1440 - targetLength, Math.max(0, (start + end - targetLength) / 2))
+    const targetEnd = targetStart + targetLength
     let lane = 0
     if (!commute(event)) {
-      lane = lanes.findIndex(until => until <= start)
+      lane = lanes.findIndex(until => until <= targetStart)
       if (lane < 0) lane = lanes.length
-      lanes[lane] = end
+      lanes[lane] = targetEnd
     }
-    return { event, start, end, lane }
+    return { event, start, end, targetStart, targetEnd, lane }
   })
   const start = entries.length ? Math.floor(entries[0].start / 30) * 30 : 0
   const end = entries.length ? Math.ceil(Math.max(...entries.map(e => e.end)) / 30) * 30 : 0
