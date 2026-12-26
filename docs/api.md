@@ -2,7 +2,8 @@
 
 タスク・スケジュール管理アプリのREST API仕様です。フロントエンドはこの文書を基準に実装してください。
 
-- 状態: **v1 ドラフト（バックエンドは未実装）**
+- 状態: **開発中**。この文書のAPIは一通り動作しますが、フロントエンドとの連携を通じて変わる可能性があります
+- 起動方法: [backend-setup.md](backend-setup.md)
 - 変更した場合は、末尾の「変更履歴」に記録します
 
 ## 1. 共通仕様
@@ -91,6 +92,8 @@
 | PATCH | `/notifications/{id}/read` | 通知を既読にする |
 | POST | `/notifications/read-all` | すべて既読にする |
 
+`GET /health` は `{ "data": { "status": "ok" } }` を返します。
+
 ## 3. 認証
 
 ### POST /register → 201
@@ -99,7 +102,7 @@
 |---|---|---|---|
 | name | string | ○ | 50文字以内 |
 | email | string | ○ | メール形式、未登録のもの |
-| password | string | ○ | 8文字以上 |
+| password | string | ○ | 8〜72文字 |
 | password_confirmation | string | ○ | `password` と一致 |
 
 ```json
@@ -114,6 +117,8 @@
 ### POST /login → 200
 
 `email` と `password` を送ります。レスポンスは `/register` と同じ形です。認証に失敗すると `422` で、`errors.email` に理由が入ります。
+
+`/register` と `/login` は合わせて1分に10回までです（超えると `429`）。トークンの有効期間は30日で、切れると `401` になります。
 
 ### POST /logout → 204
 
@@ -192,6 +197,8 @@
 ### POST /tasks → 201 / GET /tasks/{id} → 200 / PATCH /tasks/{id} → 200
 
 Taskオブジェクトを返します。完了の切り替えは `PATCH` で `{"is_completed": true}` を送ります。
+
+`community_id` を変更できるのは、タスクの作成者だけです（それ以外は `403`）。
 
 ### DELETE /tasks/{id} → 204
 
@@ -416,3 +423,4 @@ AIの分解案やメモから、確認済みのタスクをまとめて登録し
 | 日付 | 内容 |
 |---|---|
 | 2026-12-27 | 初版 |
+| 2026-12-27 | バックエンド実装に合わせて追記: `/health` の応答、パスワードの上限、ログインの回数制限とトークンの期限、`community_id` を変更できる人 |
