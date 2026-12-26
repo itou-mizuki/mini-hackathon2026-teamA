@@ -7,7 +7,7 @@ import { TaskEditor } from './taskEditor'
 import { clockAt, dateHeading, dateToday, minutesAt, nowInJapan, rankedTasks, shortTitle, urgency } from './schedule'
 import './style.css'
 
-const navItems = [['home', '今日'], ['tasks', 'タスク'], ['calendar', 'カレンダー'], ['analysis', '分析']]
+const navItems = [['home', '今日'], ['tasks', 'タスク'], ['calendar', 'カレンダー']]
 const jst = date => new Date(date.getTime() + 9 * 3600000).toISOString()
 const today = () => jst(new Date()).slice(0, 10)
 const localInput = value => value ? jst(new Date(value)).slice(0, 16) : ''
@@ -303,7 +303,7 @@ function Workspace({ user, mode, changeMode, logout }) {
       end_time: clockAt(Math.min(start + (task.estimated_minutes || 30), 1439)), task_id: task.id })
   }
   const nav = <nav className="mobile-nav" aria-label="メインナビゲーション">
-    {navItems.map(([key, label]) => <button key={key} disabled={key === 'analysis'} title={key === 'analysis' ? '分析は未実装' : undefined} className={page === key ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
+    {navItems.map(([key, label]) => <button key={key} className={page === key ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
       <Icon name={key}/><span>{label}</span>
     </button>)}
   </nav>

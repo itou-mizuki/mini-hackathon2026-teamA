@@ -24,6 +24,7 @@ export function EventTime({ event }) {
 export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add }) {
   const { data, error } = schedule
   const { entries, start, end, lanes } = layoutDay(data?.events || [])
+  const travelEntries = entries.filter(({ event }) => commute(event))
   const ticks = Array.from({ length: (end - start) / 30 + 1 }, (_, i) => start + i * 30)
   const scale = 4.4
   return <>
@@ -37,9 +38,13 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add }) 
         {entries.map(({ event, start: from, end: until, lane }) => {
           const task = tasks.find(t => t.id === event.task_id)
           const travel = commute(event)
+          const onTravel = !travel && lane === 0 && travelEntries.some(entry => entry.start < until && from < entry.end)
+          const inset = onTravel ? `min(44px, ${35 / lanes}%)` : '0px'
           return <button key={event.id}
             className={`timeline-event ${travel ? 'travel' : 'urgency-' + urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''}`}
-            style={{ top: (from - start) * scale, height: (until - from) * scale, left: travel ? 0 : lane * 100 / lanes + '%', width: travel ? '100%' : 100 / lanes + '%' }}
+            style={{ top: (from - start) * scale, height: (until - from) * scale,
+              left: travel ? 0 : `calc(${lane * 100 / lanes}% + ${inset})`,
+              width: travel ? '100%' : `calc(${100 / lanes}% - ${inset})` }}
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
             {travel && <Icon name="train" size={21}/>}<span><strong>{task?.title || event.title}</strong><EventTime event={event}/></span>
           </button>
