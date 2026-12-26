@@ -21,6 +21,8 @@ npm run dev
 - `src/icons.jsx` SVG アイコン
 - `src/style.css` レスポンシブスタイル
 
-API 接続は未実装です。操作結果はブラウザーの localStorage に保存されます。初期データに戻すには開発者ツールから `focus-workspace-v1` を削除してください。分解案は画面確認用の固定モックです。
+既定はモックモードです。画面上の「接続モード」から API 接続に切り替えられます。モックの操作結果はブラウザーの localStorage に保存されます。分解案は画面確認用の固定モックです。
+
+API の既定の接続先は `http://localhost:8000/api` です。変更する場合は Vite 起動時に `VITE_API_BASE_URL` を指定してください。初期モードは `VITE_DATA_MODE` に `mock` または `api` を指定できます。画面で選択したモードはブラウザーに保存されます。API のトークンは同じタブの sessionStorage に保存され、ログアウト時に削除されます。
 
 進捗は [progress.md](./progress.md) を参照してください。

@@ -1,0 +1,54 @@
+import { mockRequest } from './mockApi'
+
+const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/$/, '')
+const modeKey = 'focus-data-mode'
+const tokenKey = 'focus-api-token'
+export const getMode = () => localStorage.getItem(modeKey) || import.meta.env.VITE_DATA_MODE || 'mock'
+export const setMode = mode => localStorage.setItem(modeKey, mode)
+export const getToken = () => sessionStorage.getItem(tokenKey)
+export const setToken = token => token ? sessionStorage.setItem(tokenKey, token) : sessionStorage.removeItem(tokenKey)
+
+export class ApiError extends Error {
+  constructor(status, message, errors = {}) {
+    super(message)
+    this.status = status
+    this.errors = errors
+  }
+}
+
+export async function request(path, { method = 'GET', body } = {}) {
+  if (getMode() === 'mock') return mockRequest(path, { method, body })
+  const headers = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (getToken() && !['/login', '/register', '/health'].includes(path)) headers.Authorization = `Bearer ${getToken()}`
+  let response
+  try {
+    response = await fetch(base + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
+  } catch {
+    throw new ApiError(0, '通信できません。接続先とバックエンドの稼働状態を確認してください。')
+  }
+  if (response.status === 204) return { data: null }
+  const json = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 401 && !['/login', '/register'].includes(path)) {
+      setToken(null)
+      window.dispatchEvent(new Event('focus-unauthorized'))
+    }
+    throw new ApiError(response.status, json?.message || `通信エラー (${response.status})`, json?.errors)
+  }
+  if (!json || !('data' in json)) throw new ApiError(response.status, 'APIレスポンスの形式を確認してください。')
+  return json
+}
+
+export const send = (path, method, body) => request(path, { method, body })
+export async function listAll(path) {
+  const items = []
+  let page = 1
+  let result
+  do {
+    result = await request(`${path}${path.includes('?') ? '&' : '?'}page=${page}&per_page=100`)
+    items.push(...result.data)
+    page++
+  } while (result.meta && page <= result.meta.last_page)
+  return items
+}
