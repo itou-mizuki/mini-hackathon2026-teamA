@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
-import { getMode, setMode, getToken, setToken, request, send, listAll } from './api'
+import { canSwitchMode, getMode, setMode, getToken, setToken, request, send, listAll } from './api'
 import { Today, TaskCards, Execution, EventTime, useSchedule } from './commute'
 import { TaskEditor } from './taskEditor'
 import { clockAt, dateHeading, dateToday, minutesAt, nowInJapan, rankedTasks, shortTitle, urgency } from './schedule'
 import './style.css'
 
-const navItems = [['home', '今日'], ['tasks', 'タスク'], ['calendar', 'カレンダー']]
+const navItems = [['home', '今日'], ['memo', 'メモ'], ['tasks', 'タスク'], ['calendar', 'カレンダー']]
 const jst = date => new Date(date.getTime() + 9 * 3600000).toISOString()
 const today = () => jst(new Date()).slice(0, 10)
 const localInput = value => value ? jst(new Date(value)).slice(0, 16) : ''
@@ -63,11 +63,11 @@ function Auth({ mode, change, onAuth }) {
       <button className="primary" disabled={busy}>{busy ? '処理中…' : register ? '登録する' : 'ログイン'}</button>
     </form>
     <button className="text-button" onClick={() => { setRegister(!register); setError('') }}>{register ? 'ログインに戻る' : '新規登録はこちら'}</button>
-    <ModePicker mode={mode} change={change}/>
+    {canSwitchMode && <ModePicker mode={mode} change={change}/>}
   </div></main>
 }
 
-function EntityEditor({ type, item, data, close, save, remove }) {
+function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
   const [form, setForm] = useState(() => type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '' }
     : { title: item?.title || '', name: item?.name || '', body: item?.body || '', description: item?.description || '' })
   const [busy, setBusy] = useState(false)
@@ -77,11 +77,17 @@ function EntityEditor({ type, item, data, close, save, remove }) {
   const select = (key, label, options) => <label>{label}<select value={form[key]} onChange={e => set(key, e.target.value)}>{options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
   const label = { tasks: 'タスク', notes: 'メモ', communities: 'コミュニティ', events: '予定' }[type]
   async function submit(e) {
-    e.preventDefault(); setBusy(true); setError('')
+    e.preventDefault()
+    const convert = e.nativeEvent.submitter?.value === 'convert'
+    setBusy(true); setError('')
     const body = type === 'notes' ? { title: form.title || null, body: form.body }
       : type === 'communities' ? { name: form.name, description: form.description || null }
         : { title: form.title, date: form.date, start_time: form.start_time, end_time: form.end_time, task_id: form.task_id ? Number(form.task_id) : null }
-    try { await save(type, item, body); close() } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+    try {
+      const saved = await save(type, item, body)
+      if (type === 'notes' && convert) convertNote(saved)
+      else close()
+    } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
   async function del() {
     if (!window.confirm(label + 'を削除しますか？')) return
@@ -99,7 +105,11 @@ function EntityEditor({ type, item, data, close, save, remove }) {
       {select('task_id', '関連タスク', [['', 'なし'], ...data.tasks.map(t => [t.id, t.title])])}
     </>}
     {error && <p className="error" role="alert">{error}</p>}
-    <div className="dialog-actions">{item?.id && <button type="button" className="delete" disabled={busy} onClick={del}>削除</button>}<button className="primary" disabled={busy}>{busy ? '保存中…' : '保存する'}</button></div>
+    <div className="dialog-actions">
+      {item?.id && <button type="button" className="delete" disabled={busy} onClick={del}>削除</button>}
+      <button type="submit" className="primary" disabled={busy}>{busy ? '保存中…' : '保存する'}</button>
+      {type === 'notes' && <button type="submit" className="secondary" value="convert" disabled={busy}>保存してタスク化</button>}
+    </div>
   </form></Modal>
 }
 
@@ -216,6 +226,7 @@ function Workspace({ user, mode, changeMode, logout }) {
   const [filter, setFilter] = useState('all')
   const [completed, showCompleted] = useState(false)
   const [ordering, setOrdering] = useState(false)
+  const menu = useRef(null)
   const [now, setNow] = useState(Date.now)
   const orderKey = 'commute-order-' + mode + '-' + user.id
   const [manualOrder, setManualOrder] = useState(() => {
@@ -251,11 +262,22 @@ function Workspace({ user, mode, changeMode, logout }) {
     }, 60000)
     return () => clearInterval(timer)
   }, [])
-  const navigate = p => { setPage(p); setFilter('all'); setError(''); window.scrollTo(0, 0) }
+  const navigate = p => {
+    setPage(p); setFilter('all'); setError('')
+    if (menu.current) menu.current.open = false
+    window.scrollTo(0, 0)
+  }
   const edit = (type, item) => setModal({ type, item })
+  const convertNote = note => setModal({ type: 'tasks', draftNote: note })
+  function viewCommunityTasks(community) {
+    navigate('tasks')
+    showCompleted(false)
+    setFilter(String(community.id))
+  }
   async function save(type, item, body) {
-    await send('/' + type + (item?.id ? '/' + item.id : ''), item?.id ? 'PATCH' : 'POST', body)
+    const result = await send('/' + type + (item?.id ? '/' + item.id : ''), item?.id ? 'PATCH' : 'POST', body)
     await refresh()
+    return result.data
   }
   async function remove(type, item) {
     await send('/' + type + '/' + item.id, 'DELETE')
@@ -302,6 +324,11 @@ function Workspace({ user, mode, changeMode, logout }) {
     edit('events', { title: task.title, date, start_time: clockAt(Math.min(start, 1438)),
       end_time: clockAt(Math.min(start + (task.estimated_minutes || 30), 1439)), task_id: task.id })
   }
+  function addEvent(at) {
+    const start = at ?? Math.min(1410, Math.floor(minutesAt(nowInJapan(now).slice(11, 16)) / 30) * 30)
+    edit('events', { date, start_time: clockAt(start), end_time: clockAt(Math.min(start + 30, 1439)) })
+  }
+  const addTask = () => edit('tasks', { community: filter === 'all' ? null : data.communities.find(c => String(c.id) === filter) })
   const nav = <nav className="mobile-nav" aria-label="メインナビゲーション">
     {navItems.map(([key, label]) => <button key={key} className={page === key ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
       <Icon name={key}/><span>{label}</span>
@@ -311,38 +338,49 @@ function Workspace({ user, mode, changeMode, logout }) {
   return <div className="app-shell">
     <main className="main">
       <header className="utility-bar"><span className="wordmark"><Icon name="train" size={18}/>CommuteTask</span>
-        <details className="utility-menu"><summary aria-label="その他の機能"><Icon name="menu"/></summary>
-          <div><button onClick={() => navigate('memo')}>メモ</button><button onClick={() => navigate('community')}>コミュニティ</button>
-            <button onClick={() => navigate('bell')}>通知{unread ? ' (' + unread + ')' : ''}</button><ModePicker mode={mode} change={changeMode}/><button onClick={logout}>ログアウト</button></div>
+        <details ref={menu} className="utility-menu"><summary aria-label="その他の機能"><Icon name="menu"/></summary>
+          <div><button onClick={() => navigate('community')}>コミュニティ</button>
+            <button onClick={() => navigate('bell')}>通知{unread ? ' (' + unread + ')' : ''}</button>{canSwitchMode && <ModePicker mode={mode} change={changeMode}/>}<button onClick={logout}>ログアウト</button></div>
         </details>
       </header>
       <div className="content">
         {error && <div className="error" role="alert">{error} <button className="text-button" onClick={refresh}>再読み込み</button></div>}
         {loading && <p className="loading" role="status">読み込み中…</p>}
-        {page === 'home' && <Today date={date} tasks={data.tasks} schedule={todaySchedule} now={now} onCalendar={() => navigate('calendar')} onEvent={openEvent} add={() => edit('tasks')}/>}
+        {page === 'home' && <Today date={date} tasks={data.tasks} schedule={todaySchedule} now={now} onCalendar={() => navigate('calendar')} onEvent={openEvent} add={() => edit('tasks')} addEvent={addEvent}/>}
         {page === 'tasks' && <>
-          <header className="screen-heading"><h1>タスク一覧</h1><div className="inline-fields"><button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}><Icon name="sort"/></button><button className="icon-button" aria-label="タスクを追加" onClick={() => edit('tasks')}><Icon name="plus"/></button></div></header>
+          <header className="screen-heading"><h1>タスク一覧</h1><div className="inline-fields"><button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}><Icon name="sort"/></button><button className="icon-button" aria-label="タスクを追加" onClick={addTask}><Icon name="plus"/></button></div></header>
           <div className="community-tabs" aria-label="コミュニティ">
             {[['all', 'すべて'], ...data.communities.map(c => [String(c.id), c.name])].map(([id, name]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{name}</button>)}
           </div>
           {ordering && <button className="text-button" onClick={() => storeOrder([])}>自動順位に戻す</button>}
-          <TaskCards tasks={visible} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)}/>
+          {(!loading || visible.length > 0) && <TaskCards tasks={visible} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)} emptyAction={addTask} completed={completed}/>}
           <button className="text-button completed-switch" onClick={() => showCompleted(!completed)}>{completed ? '未完了を見る' : '完了済みを見る'}</button>
         </>}
         {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent}/>}
         {(page === 'memo' || page === 'community') && (() => {
           const type = page === 'memo' ? 'notes' : 'communities'
           const label = page === 'memo' ? 'メモ' : 'コミュニティ'
-          return <><div className="page-heading section-heading"><div><div className="eyebrow">ワークスペース</div><h1>{label}</h1><p>{page === 'memo' ? 'アイデアや情報を整理します。' : 'チームの情報をまとめます。'}</p></div>
-            <button className="primary" onClick={() => edit(type)}><Icon name="plus" size={19}/> 追加</button></div>
-            {page === 'community' && <form className="join-form" onSubmit={async e => { e.preventDefault(); if (await action('/communities/join', 'POST', { invite_code: invite })) setInvite('') }}>
-              <label>招待コード<input required value={invite} onChange={e => setInvite(e.target.value)}/></label><button className="secondary">参加する</button></form>}
+          return <><header className="screen-heading"><h1>{label}</h1>
+            <button className="icon-button" aria-label={label + 'を追加'} onClick={() => edit(type)}><Icon name="plus"/></button></header>
+            <p className="section-intro">{page === 'memo' ? '気になることを書き出して、次の行動に変えましょう。' : '大学やサークルなど、タスクを分類します。'}</p>
             <div className="cards">{data[type].map(item => <div className="item-card" key={item.id}>
-              <Icon name={page}/><button className="card-title" onClick={() => page === 'memo' ? edit(type, item) : setModal({ type: 'detail', item })}>{item.title || item.name || 'メモ'}</button>
-              <span>{item.body || item.description}</span>
-              {page === 'memo' && <button className="text-button" onClick={() => setModal({ type: 'suggestions', item })}>タスク分解</button>}
+              <div className="section-heading"><div className="card-heading"><Icon name={page}/><button className="card-title" onClick={() => page === 'memo' ? edit(type, item) : viewCommunityTasks(item)}>{item.title || item.name || 'メモ'}</button></div>
+                {page === 'community' && <span className="community-count">未完了 {data.tasks.filter(task => !task.is_completed && task.community?.id === item.id).length}件</span>}
+              </div>
+              {page === 'memo' ? <><p className="memo-body">{item.body}</p><div className="card-actions">
+                <button className="secondary" onClick={() => convertNote(item)}>タスク化</button>
+                <button className="text-button" onClick={() => setModal({ type: 'suggestions', item })}>AIで分解</button>
+              </div></> : <div className="card-actions">
+                {item.role === 'owner' && <button className="secondary" aria-label={item.name + 'を編集'} onClick={() => edit(type, item)}>編集</button>}
+                <button className="text-button" aria-label={item.name + 'の共有設定'} onClick={() => setModal({ type: 'detail', item })}>共有設定</button>
+              </div>}
             </div>)}</div>
-            {!data[type].length && <p className="empty">まだ項目がありません。</p>}</>
+            {!loading && !data[type].length && <div className="empty-state"><button className="primary" onClick={() => edit(type)}>{label}を作成</button></div>}
+            {page === 'community' && <details className="invite-details"><summary>招待コードで参加</summary>
+              <form className="join-form" onSubmit={async e => { e.preventDefault(); if (await action('/communities/join', 'POST', { invite_code: invite.trim() })) setInvite('') }}>
+                <label>招待コード<input required value={invite} onChange={e => setInvite(e.target.value)}/></label><button className="secondary">参加する</button>
+              </form>
+            </details>}</>
         })()}
         {page === 'bell' && <>
           <div className="page-heading"><div className="eyebrow">ワークスペース</div><h1>通知</h1><p>新しいお知らせを確認します。</p></div>
@@ -354,8 +392,8 @@ function Workspace({ user, mode, changeMode, logout }) {
       </div>
     </main>
     {nav}
-    {modal && ['notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={close} save={save} remove={remove}/>}
-    {modal?.type === 'tasks' && <div className="screen-overlay"><TaskEditor task={modal.item} data={data} user={user} close={close} save={save} remove={remove} toggle={toggle} schedule={schedule} execute={execute}/></div>}
+    {modal && ['notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={close} save={save} remove={remove} convertNote={convertNote}/>}
+    {modal?.type === 'tasks' && <div className="screen-overlay"><TaskEditor task={modal.item?.id ? modal.item : undefined} initialCommunity={modal.item?.community?.id} draftNote={modal.draftNote} data={data} user={user} close={close} save={save} remove={remove} toggle={toggle} schedule={schedule} execute={execute}/></div>}
     {modal?.type === 'event-detail' && <Modal title={modal.task?.title || modal.item.title} close={close}>
       <EventTime event={modal.item}/><div className="task-actions">
         {modal.task && !modal.task.is_completed && <button className="primary" onClick={() => execute(modal.task, modal.item, modal.events)}>タスクを始める</button>}

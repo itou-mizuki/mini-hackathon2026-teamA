@@ -7,12 +7,13 @@ function Field({ icon, label, children }) {
   return <div className="editor-field"><Icon name={icon} size={18}/><div><span className="field-label">{label}</span>{children}</div></div>
 }
 
-export function TaskEditor({ task, data, user, close, save, remove, toggle, schedule, execute }) {
+export function TaskEditor({ task, initialCommunity, draftNote, data, user, close, save, remove, toggle, schedule, execute }) {
   const due = task?.due_at ? nowInJapan(Date.parse(task.due_at)) : ''
+  const noteTitle = (draftNote?.title || draftNote?.body.trim().split(/\r?\n/, 1)[0] || '').slice(0, 100)
   const [form, setForm] = useState({
-    title: task?.title || '', description: task?.description || '', community: task?.community?.id ?? '',
+    title: task?.title || noteTitle, description: task?.description || draftNote?.body.slice(0, 2000) || '', community: task?.community?.id ?? initialCommunity ?? '',
     date: due.slice(0, 10), time: due.slice(11, 16), minutes: task?.estimated_minutes ?? '',
-    importance: task?.importance ?? 3, note: task?.note_id ?? '', remind: task?.remind_at ? nowInJapan(Date.parse(task.remind_at)).slice(0, 16) : '',
+    importance: task?.importance ?? 3, note: task?.note_id ?? draftNote?.id ?? '', remind: task?.remind_at ? nowInJapan(Date.parse(task.remind_at)).slice(0, 16) : '',
   })
   const [source, setSource] = useState('')
   const [image, setImage] = useState(null)
@@ -68,7 +69,8 @@ export function TaskEditor({ task, data, user, close, save, remove, toggle, sche
   }
   return <section className="task-editor" role="dialog" aria-modal="true" aria-label={task ? 'タスクを編集' : 'タスクを追加'}>
     <header className="screen-heading"><button className="back-button" aria-label="戻る" onClick={close}><Icon name="back"/></button><h1>{task ? 'タスクを編集' : 'タスクを追加'}</h1></header>
-    {!task && <div className="source-buttons">
+    {draftNote && <p className="linked-note"><Icon name="memo" size={16}/>メモから作成</p>}
+    {!task && !draftNote && <div className="source-buttons">
       <button onClick={() => { setSource(source === 'image' ? '' : 'image'); setIdeas(null) }}><Icon name="camera"/>スクショから</button>
       <button onClick={() => { setSource(source === 'note' ? '' : 'note'); setIdeas(null) }}><Icon name="memo"/>メモから</button>
     </div>}

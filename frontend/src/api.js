@@ -3,8 +3,9 @@ import { mockRequest } from './mockApi'
 const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/$/, '')
 const modeKey = 'focus-data-mode'
 const tokenKey = 'focus-api-token'
-export const getMode = () => localStorage.getItem(modeKey) || import.meta.env.VITE_DATA_MODE || 'mock'
-export const setMode = mode => localStorage.setItem(modeKey, mode)
+export const canSwitchMode = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK_MODE === 'true'
+export const getMode = () => canSwitchMode && (localStorage.getItem(modeKey) || import.meta.env.VITE_DATA_MODE) === 'mock' ? 'mock' : 'api'
+export const setMode = mode => { if (canSwitchMode) localStorage.setItem(modeKey, mode) }
 export const getToken = () => sessionStorage.getItem(tokenKey)
 export const setToken = token => token ? sessionStorage.setItem(tokenKey, token) : sessionStorage.removeItem(tokenKey)
 
