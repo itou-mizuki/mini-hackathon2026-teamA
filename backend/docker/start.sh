@@ -7,4 +7,5 @@ composer install --no-interaction --prefer-dist
 grep -q '^APP_KEY=base64:' .env || php artisan key:generate --force
 php artisan migrate --force
 
-exec php artisan serve --host=0.0.0.0 --port=8000
+# Preserve Compose environment variables in the PHP development server process.
+exec php artisan serve --no-reload --host=0.0.0.0 --port=8000

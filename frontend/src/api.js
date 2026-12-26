@@ -34,7 +34,10 @@ export async function request(path, { method = 'GET', body } = {}) {
       setToken(null)
       window.dispatchEvent(new Event('focus-unauthorized'))
     }
-    throw new ApiError(response.status, json?.message || `通信エラー (${response.status})`, json?.errors)
+    const message = response.status >= 500
+      ? 'サーバーで処理できませんでした。時間をおいて再試行してください。'
+      : json?.message || `通信エラー (${response.status})`
+    throw new ApiError(response.status, message, response.status === 422 ? json?.errors : {})
   }
   if (!json || !('data' in json)) throw new ApiError(response.status, 'APIレスポンスの形式を確認してください。')
   return json
