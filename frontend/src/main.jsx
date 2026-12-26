@@ -2,18 +2,18 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
 import { getMode, setMode, getToken, setToken, request, send, listAll } from './api'
+import { Today, TaskCards, Execution, EventTime, useSchedule } from './commute'
+import { TaskEditor } from './taskEditor'
+import { clockAt, dateHeading, dateToday, minutesAt, nowInJapan, rankedTasks, shortTitle, urgency } from './schedule'
 import './style.css'
 
-const navItems = [['home', 'ホーム'], ['tasks', 'タスク'], ['calendar', 'カレンダー'], ['memo', 'メモ'], ['community', 'コミュニティ'], ['bell', '通知']]
+const navItems = [['home', '今日'], ['tasks', 'タスク'], ['calendar', 'カレンダー'], ['analysis', '分析']]
 const jst = date => new Date(date.getTime() + 9 * 3600000).toISOString()
 const today = () => jst(new Date()).slice(0, 10)
 const localInput = value => value ? jst(new Date(value)).slice(0, 16) : ''
 const timestamp = value => value ? value + ':00+09:00' : null
-const dateLabel = value => value ? new Date(value).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'short', day: 'numeric' }) : '期限なし'
-const priority = task => task.priority ?? task.urgency * task.importance
 const errorText = e => [e.message || '処理できませんでした。', ...Object.values(e.errors || {}).flat()].join(' ')
 const emptyData = { tasks: [], notes: [], communities: [], notifications: [] }
-const iconName = key => key
 
 function ModePicker({ mode, change }) {
   return <label className="mode-picker">接続モード
@@ -51,7 +51,7 @@ function Auth({ mode, change, onAuth }) {
     } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
   return <main className="auth-page"><div className="auth-card panel">
-    <div className="brand"><span className="brand-mark"><Icon name="spark"/></span>Focus</div>
+    <div className="brand"><span className="brand-mark"><Icon name="spark"/></span>CommuteTask</div>
     <h1>{register ? 'ユーザー登録' : 'ログイン'}</h1>
     <p className="muted">{mode === 'mock' ? 'モックモードでは実際の認証は行いません。' : 'ワークスペースにログインしてください。'}</p>
     <form onSubmit={submit}>
@@ -67,20 +67,8 @@ function Auth({ mode, change, onAuth }) {
   </div></main>
 }
 
-function TaskRow({ task, toggle, edit }) {
-  return <div className={'task-row ' + (task.is_completed ? 'is-done' : '')}>
-    <button className="check" aria-pressed={!!task.is_completed} aria-label={task.title + (task.is_completed ? 'を未完了に戻す' : 'を完了にする')} onClick={() => toggle(task)}>{task.is_completed ? '✓' : ''}</button>
-    <button className="task-content" onClick={() => edit(task)}><strong>{task.title}</strong><span className="task-meta">{task.community?.name || '個人'} · {dateLabel(task.due_at)}</span></button>
-    <span className={'priority priority-' + (priority(task) >= 16 ? 'high' : priority(task) >= 8 ? 'medium' : 'low')}>優先 {priority(task)}</span>
-  </div>
-}
-
 function EntityEditor({ type, item, data, close, save, remove }) {
-  const [form, setForm] = useState(() => type === 'tasks' ? {
-    title: item?.title || '', description: item?.description || '', due: localInput(item?.due_at),
-    remind: localInput(item?.remind_at), urgency: item?.urgency || 3, importance: item?.importance || 3,
-    estimated_minutes: item?.estimated_minutes || '', note_id: item?.note_id || '', community_id: item?.community?.id || '',
-  } : type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '' }
+  const [form, setForm] = useState(() => type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '' }
     : { title: item?.title || '', name: item?.name || '', body: item?.body || '', description: item?.description || '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -90,11 +78,7 @@ function EntityEditor({ type, item, data, close, save, remove }) {
   const label = { tasks: 'タスク', notes: 'メモ', communities: 'コミュニティ', events: '予定' }[type]
   async function submit(e) {
     e.preventDefault(); setBusy(true); setError('')
-    const body = type === 'tasks' ? {
-      title: form.title, description: form.description || null, due_at: timestamp(form.due), remind_at: timestamp(form.remind),
-      urgency: Number(form.urgency), importance: Number(form.importance), estimated_minutes: form.estimated_minutes ? Number(form.estimated_minutes) : null,
-      note_id: form.note_id ? Number(form.note_id) : null, community_id: form.community_id ? Number(form.community_id) : null,
-    } : type === 'notes' ? { title: form.title || null, body: form.body }
+    const body = type === 'notes' ? { title: form.title || null, body: form.body }
       : type === 'communities' ? { name: form.name, description: form.description || null }
         : { title: form.title, date: form.date, start_time: form.start_time, end_time: form.end_time, task_id: form.task_id ? Number(form.task_id) : null }
     try { await save(type, item, body); close() } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
@@ -106,17 +90,10 @@ function EntityEditor({ type, item, data, close, save, remove }) {
   }
   return <Modal title={label + (item?.id ? 'を編集' : 'を追加')} close={close}><form onSubmit={submit}>
     {type === 'communities' ? input('name', '名前', { required: true, maxLength: 50 }) : input('title', 'タイトル', { required: type !== 'notes', maxLength: 100 })}
-    {type === 'tasks' && <>
-      <label>説明<textarea maxLength="2000" value={form.description} onChange={e => set('description', e.target.value)}/></label>
-      <div className="form-grid">{input('due', '期限', { type: 'datetime-local' })}{input('remind', '通知時刻', { type: 'datetime-local' })}</div>
-      <div className="form-grid">{select('urgency', '緊急度', [1,2,3,4,5].map(v => [v, v]))}{select('importance', '重要度', [1,2,3,4,5].map(v => [v, v]))}</div>
-      {input('estimated_minutes', '見積時間（分）', { type: 'number', min: 1, max: 1440 })}
-      {select('note_id', '関連メモ', [['', 'なし'], ...data.notes.map(n => [n.id, n.title || n.body.slice(0, 20)])])}
-      {select('community_id', 'コミュニティ', [['', '個人'], ...data.communities.map(c => [c.id, c.name])])}
-    </>}
     {type === 'notes' && <label>本文<textarea required maxLength="10000" rows="5" value={form.body} onChange={e => set('body', e.target.value)}/></label>}
     {type === 'communities' && <label>説明<textarea maxLength="500" value={form.description} onChange={e => set('description', e.target.value)}/></label>}
     {type === 'events' && <>
+      {!item?.id && !item?.task_id && <button type="button" className="secondary" onClick={() => set('title', '移動')}><Icon name="train" size={18}/>移動時間にする</button>}
       {input('date', '日付', { type: 'date', required: true })}
       <div className="form-grid">{input('start_time', '開始', { type: 'time', required: true })}{input('end_time', '終了', { type: 'time', required: true })}</div>
       {select('task_id', '関連タスク', [['', 'なし'], ...data.tasks.map(t => [t.id, t.title])])}
@@ -144,7 +121,7 @@ function Suggestions({ note, close, refresh }) {
     const tasks = ideas.filter(s => s.selected).map(s => ({
       title: s.title, description: s.description || null, due_at: timestamp(s.due),
       estimated_minutes: s.estimated_minutes ? Number(s.estimated_minutes) : null,
-      urgency: Number(s.urgency), importance: Number(s.importance), ...(note ? { note_id: Number(note.id) } : {}),
+      urgency: urgency(timestamp(s.due)), importance: Number(s.importance), ...(note ? { note_id: Number(note.id) } : {}),
     }))
     try { await send('/tasks/bulk', 'POST', { tasks }); await refresh(); close() }
     catch (err) { setError(errorText(err)) } finally { setBusy(false) }
@@ -162,7 +139,7 @@ function Suggestions({ note, close, refresh }) {
         <label className="inline-label"><input type="checkbox" checked={s.selected} onChange={e => update(i, 'selected', e.target.checked)}/> 案 {i + 1} を登録</label>
         <label>タイトル<input required={s.selected} maxLength="100" value={s.title} onChange={e => update(i, 'title', e.target.value)}/></label>
         <label>説明<input value={s.description || ''} maxLength="2000" onChange={e => update(i, 'description', e.target.value)}/></label>
-        <div className="form-grid">{['urgency', 'importance'].map((key, k) => <label key={key}>{k ? '重要度' : '緊急度'}<select value={s[key]} onChange={e => update(i, key, e.target.value)}>{[1,2,3,4,5].map(v => <option key={v}>{v}</option>)}</select></label>)}</div>
+        <div className="form-grid">{['importance'].map(key => <label key={key}>重要度<select value={s[key]} onChange={e => update(i, key, e.target.value)}>{[1,2,3,4,5].map(v => <option key={v}>{v}</option>)}</select></label>)}</div>
         <label>期限<input type="datetime-local" value={s.due} onChange={e => update(i, 'due', e.target.value)}/></label>
         <label>見積時間（分）<input type="number" min="1" max="1440" value={s.estimated_minutes || ''} onChange={e => update(i, 'estimated_minutes', e.target.value)}/></label>
       </div>)}
@@ -173,43 +150,36 @@ function Suggestions({ note, close, refresh }) {
   </Modal>
 }
 
-function Calendar({ data, edit, revision }) {
-  const [date, setDate] = useState(today())
-  const [month, setMonth] = useState(today().slice(0, 7))
-  const [days, setDays] = useState([])
-  const [dayData, setDayData] = useState(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let live = true
-    setDays([]); setDayData(null); setError('')
-    Promise.all([request('/calendar/month?month=' + month), request('/calendar/day?date=' + date)])
-      .then(([m, d]) => { if (live) { setDays(m.data.days); setDayData(d.data) } })
-      .catch(e => { if (live) setError(errorText(e)) })
-    return () => { live = false }
-  }, [month, date, revision])
+function Calendar({ tasks, edit, revision, onEvent, currentDate }) {
+  const [date, setDate] = useState(currentDate)
+  const [month, setMonth] = useState(currentDate.slice(0, 7))
+  const monthly = useSchedule('/calendar/month?month=' + month, revision)
+  const daily = useSchedule('/calendar/day?date=' + date, revision)
+  const title = event => tasks.find(t => t.id === event.task_id)?.title || event.title
   const move = amount => {
     const [y, m] = month.split('-').map(Number)
     const d = new Date(Date.UTC(y, m - 1 + amount, 1)).toISOString().slice(0, 10)
     setMonth(d.slice(0, 7)); setDate(d)
   }
-  const offset = new Date(month + '-01T00:00:00Z').getUTCDay()
+  const offset = (new Date(month + '-01T00:00:00Z').getUTCDay() + 6) % 7
   return <>
-    <section className="panel calendar-panel">
-      <div className="section-heading"><button className="secondary" onClick={() => move(-1)} aria-label="前月">‹</button><h2>{month.replace('-', '年')}月</h2><button className="secondary" onClick={() => move(1)} aria-label="翌月">›</button></div>
-      {error ? <p role="alert" className="error">{error}</p> : !days.length ? <p>読み込み中…</p> : <div className="calendar-grid">
-        {['日','月','火','水','木','金','土'].map(d => <span key={d} className="weekday">{d}</span>)}
-        {Array.from({ length: offset }, (_, i) => <span key={'blank' + i}/>)}
-        {days.map(d => <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
-          {Number(d.date.slice(-2))}<small>{d.events.length + d.tasks.length ? '•' : '\u00a0'}</small>
-        </button>)}
-      </div>}
-    </section>
-    <section className="panel day-panel"><div className="section-heading"><h2>{date} の予定</h2><button className="primary" onClick={() => edit('events', { date })}>予定を追加</button></div>
-      {dayData && <>
-        {dayData.events.map(e => <button className="notice" key={e.id} onClick={() => edit('events', e)}><span>{e.start_time}–{e.end_time}　{e.title}</span></button>)}
-        {dayData.tasks.map(t => <button className="notice" key={t.id} onClick={() => edit('tasks', t)}><span>タスク · {t.title}</span></button>)}
-        {!dayData.events.length && !dayData.tasks.length && <p className="empty">予定とタスクはありません。</p>}
-      </>}
+    <header className="screen-heading calendar-heading"><button className="icon-button" onClick={() => move(-1)} aria-label="前月"><Icon name="back"/></button><h1>{month.replace('-', '年')}月</h1><button className="icon-button" onClick={() => move(1)} aria-label="翌月"><Icon name="arrow"/></button></header>
+    {monthly.error && <p role="alert" className="error">{monthly.error}</p>}
+    {!monthly.data && !monthly.error && <p role="status">読み込み中…</p>}
+    {monthly.data && <div className="calendar-grid">
+      {['月','火','水','木','金','土','日'].map(d => <span key={d} className="weekday">{d}</span>)}
+      {Array.from({ length: offset }, (_, i) => <span key={'blank' + i}/>)}
+      {monthly.data.days.map(d => <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
+        <span className="date-number">{Number(d.date.slice(-2))}</span>
+        {d.events.slice(0, 2).map(event => <span className="calendar-chip" key={event.id}>{shortTitle(title(event), 5)}</span>)}
+        {d.events.length > 2 && <small>+{d.events.length - 2}件</small>}
+      </button>)}
+    </div>}
+    <section className="day-panel"><div className="section-heading"><h2>{dateHeading(date)}</h2><button className="icon-button" aria-label="予定を追加" onClick={() => edit('events', { date })}><Icon name="plus"/></button></div>
+      {daily.error && <p className="error" role="alert">{daily.error}</p>}
+      {!daily.data && !daily.error && <p role="status">読み込み中…</p>}
+      {daily.data?.events.map(event => <button className="day-event" key={event.id} onClick={() => onEvent(event, daily.data.events)}><strong>{title(event)}</strong><EventTime event={event}/></button>)}
+      {daily.data?.events.length === 0 && <p className="empty">実行予定はありません。</p>}
     </section>
   </>
 }
@@ -244,7 +214,26 @@ function Workspace({ user, mode, changeMode, logout }) {
   const [error, setError] = useState('')
   const [modal, setModal] = useState(null)
   const [filter, setFilter] = useState('all')
+  const [completed, showCompleted] = useState(false)
+  const [ordering, setOrdering] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const orderKey = 'commute-order-' + mode + '-' + user.id
+  const [manualOrder, setManualOrder] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(orderKey))
+      return Array.isArray(saved) ? saved : []
+    } catch { return [] }
+  })
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    const sync = () => setNow(Date.now())
+    document.addEventListener('visibilitychange', sync)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync) }
+  }, [])
   const [revision, setRevision] = useState(0)
+  const date = dateToday(now)
+  const todaySchedule = useSchedule('/calendar/day?date=' + date, revision)
+  const close = useCallback(() => setModal(null), [])
   const refresh = useCallback(async () => {
     setLoading(true); setError('')
     try {
@@ -276,63 +265,71 @@ function Workspace({ user, mode, changeMode, logout }) {
     try { await send(path, method, body); await refresh(); return true }
     catch (e) { setError(errorText(e)); return false }
   }
-  async function toggle(task) {
-    await action('/tasks/' + task.id, 'PATCH', { is_completed: !task.is_completed })
+  async function setCompleted(task, isCompleted) {
+    await send('/tasks/' + task.id, 'PATCH', { is_completed: isCompleted })
+    setData(prev => ({ ...prev, tasks: prev.tasks.map(t => t.id === task.id ? { ...t, is_completed: isCompleted } : t) }))
+    await refresh()
   }
+  const toggle = task => setCompleted(task, !task.is_completed)
   const unread = data.notifications.filter(n => !n.read_at).length
-  const open = data.tasks.filter(t => !t.is_completed)
-  const focus = open[0]
-  const nav = mobile => <nav className={mobile ? 'mobile-nav' : 'side-nav'} aria-label="メインナビゲーション">
-    {navItems.map(([key, label]) => <button key={key} className={page === key ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
-      <span className="nav-icon"><Icon name={iconName(key)}/></span><span>{label}</span>{key === 'bell' && unread > 0 && <i className="dot"/>}
+  const ordered = rankedTasks(data.tasks.filter(t => !!t.is_completed === completed), manualOrder, now)
+  const visible = ordered.filter(t => filter === 'all' || String(t.community?.id) === filter)
+  function storeOrder(ids) {
+    setManualOrder(ids)
+    localStorage.setItem(orderKey, JSON.stringify(ids))
+  }
+  function move(index, step) {
+    const ids = ordered.map(task => task.id)
+    const a = ids.indexOf(visible[index].id)
+    const b = ids.indexOf(visible[index + step].id)
+    const moved = ids[a]
+    ids[a] = ids[b]
+    ids[b] = moved
+    storeOrder([...manualOrder.filter(id => !ids.includes(id)), ...ids])
+  }
+  function openEvent(event, events) {
+    const task = data.tasks.find(t => t.id === event.task_id)
+    setModal({ type: 'event-detail', item: event, task, events })
+  }
+  function execute(task, event, events = todaySchedule.data?.events || []) {
+    const time = nowInJapan(now).slice(11, 16)
+    const slots = events.filter(e => e.task_id === task.id)
+    const current = slots.find(e => e.start_time <= time && time < e.end_time) || slots.find(e => e.start_time >= time) || slots.at(-1)
+    setModal({ type: 'execution', task, item: event || current, events })
+  }
+  function schedule(task) {
+    const start = minutesAt(nowInJapan(now).slice(11, 16))
+    edit('events', { title: task.title, date, start_time: clockAt(Math.min(start, 1438)),
+      end_time: clockAt(Math.min(start + (task.estimated_minutes || 30), 1439)), task_id: task.id })
+  }
+  const nav = <nav className="mobile-nav" aria-label="メインナビゲーション">
+    {navItems.map(([key, label]) => <button key={key} disabled={key === 'analysis'} title={key === 'analysis' ? '分析は未実装' : undefined} className={page === key ? 'selected' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
+      <Icon name={key}/><span>{label}</span>
     </button>)}
   </nav>
-  const rows = tasks => tasks.length ? tasks.map(t => <TaskRow key={t.id} task={t} toggle={toggle} edit={v => edit('tasks', v)}/>) : <p className="empty">タスクはありません。</p>
   const [invite, setInvite] = useState('')
   return <div className="app-shell">
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Icon name="spark" size={25}/></span>Focus</div>
-      <div className="nav-caption">ワークスペース</div>{nav()}
-      <div className="sidebar-footer"><span className="avatar">F</span><span><strong>{user?.name || 'ワークスペース'}</strong><small>{mode === 'mock' ? 'モックモード' : 'API接続'}</small></span></div>
-    </aside>
     <main className="main">
-      <header className="topbar"><div className="mobile-brand"><span className="brand-mark"><Icon name="spark" size={20}/></span>Focus</div>
-        <span className="desktop-breadcrumb">ワークスペース <Icon name="arrow" size={15}/> {navItems.find(([k]) => k === page)?.[1]}</span>
-        <div className="top-actions"><ModePicker mode={mode} change={changeMode}/><button className="text-button" onClick={logout}>ログアウト</button>
-          <button className="icon-button notification-button" aria-label="通知を開く" onClick={() => navigate('bell')}><Icon name="bell"/>{unread > 0 && <i className="dot"/>}</button></div>
+      <header className="utility-bar"><span className="wordmark"><Icon name="train" size={18}/>CommuteTask</span>
+        <details className="utility-menu"><summary aria-label="その他の機能"><Icon name="menu"/></summary>
+          <div><button onClick={() => navigate('memo')}>メモ</button><button onClick={() => navigate('community')}>コミュニティ</button>
+            <button onClick={() => navigate('bell')}>通知{unread ? ' (' + unread + ')' : ''}</button><ModePicker mode={mode} change={changeMode}/><button onClick={logout}>ログアウト</button></div>
+        </details>
       </header>
       <div className="content">
         {error && <div className="error" role="alert">{error} <button className="text-button" onClick={refresh}>再読み込み</button></div>}
         {loading && <p className="loading" role="status">読み込み中…</p>}
-        {page === 'home' && <>
-          <div className="page-heading"><div className="eyebrow">{new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</div>
-            <h1>今日のワークスペース</h1><p>今やることを、ひとつずつ。</p></div>
-          <section className="focus-card"><div className="focus-art" aria-hidden="true"><span/><span/><span/><span/></div>
-            <div className="focus-inner"><div className="focus-label"><Icon name="spark" size={18}/> いま集中すること</div>
-              <h2>{focus?.title || '未完了のタスクはありません'}</h2>
-              <p>{focus ? (focus.community?.name || '個人') + ' · ' + dateLabel(focus.due_at) : '新しいタスクを追加できます。'}</p>
-              <button className="focus-button" onClick={() => edit('tasks', focus)}>{focus ? 'タスクを開く' : 'タスクを追加'} <Icon name="arrow" size={17}/></button>
-            </div>
-          </section>
-          <div className="stats"><div><span>今日の期限</span><strong>{data.tasks.filter(t => t.due_at?.slice(0, 10) === today()).length}<small> 件</small></strong></div>
-            <div><span>完了済み</span><strong>{data.tasks.filter(t => t.is_completed).length}<small> 件</small></strong></div>
-            <div><span>未完了</span><strong>{open.length}<small> 件</small></strong></div></div>
-          <section className="panel"><div className="section-heading"><div><div className="eyebrow">タスク一覧</div><h2>優先順位</h2></div>
-            <button className="text-button" onClick={() => navigate('tasks')}>すべて見る <Icon name="arrow" size={16}/></button></div>
-            <div className="rows">{rows(open.slice(0, 3))}</div></section>
-          <button className="floating-add" onClick={() => edit('tasks')}><Icon name="plus" size={20}/> タスクを追加</button>
-        </>}
+        {page === 'home' && <Today date={date} tasks={data.tasks} schedule={todaySchedule} now={now} onCalendar={() => navigate('calendar')} onEvent={openEvent} add={() => edit('tasks')}/>}
         {page === 'tasks' && <>
-          <div className="page-heading section-heading"><div><div className="eyebrow">ワークスペース</div><h1>タスク</h1><p>優先順位を確認して進めましょう。</p></div>
-            <button className="primary" onClick={() => edit('tasks')}><Icon name="plus" size={19}/> 追加</button></div>
-          <section className="panel"><div className="filters">{[['all','すべて'],['open','未完了'],['done','完了']].map(([k, v]) => <button key={k} className={filter === k ? 'selected' : ''} onClick={() => setFilter(k)}>{v}</button>)}</div>
-            <div className="rows">{rows(data.tasks.filter(t => filter === 'all' || !!t.is_completed === (filter === 'done')))}</div></section>
-          <button className="floating-add" onClick={() => setModal({ type: 'suggestions' })}><Icon name="spark" size={18}/> タスク分解</button>
+          <header className="screen-heading"><h1>タスク一覧</h1><div className="inline-fields"><button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}><Icon name="sort"/></button><button className="icon-button" aria-label="タスクを追加" onClick={() => edit('tasks')}><Icon name="plus"/></button></div></header>
+          <div className="community-tabs" aria-label="コミュニティ">
+            {[['all', 'すべて'], ...data.communities.map(c => [String(c.id), c.name])].map(([id, name]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{name}</button>)}
+          </div>
+          {ordering && <button className="text-button" onClick={() => storeOrder([])}>自動順位に戻す</button>}
+          <TaskCards tasks={visible} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)}/>
+          <button className="text-button completed-switch" onClick={() => showCompleted(!completed)}>{completed ? '未完了を見る' : '完了済みを見る'}</button>
         </>}
-        {page === 'calendar' && <>
-          <div className="page-heading"><div className="eyebrow">ワークスペース</div><h1>カレンダー</h1><p>日ごとの予定とタスクを確認します。</p></div>
-          <Calendar data={data} edit={edit} revision={revision}/>
-        </>}
+        {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent}/>}
         {(page === 'memo' || page === 'community') && (() => {
           const type = page === 'memo' ? 'notes' : 'communities'
           const label = page === 'memo' ? 'メモ' : 'コミュニティ'
@@ -356,8 +353,17 @@ function Workspace({ user, mode, changeMode, logout }) {
         </>}
       </div>
     </main>
-    {nav(true)}
-    {modal && ['tasks','notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={() => setModal(null)} save={save} remove={remove}/>}
+    {nav}
+    {modal && ['notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={close} save={save} remove={remove}/>}
+    {modal?.type === 'tasks' && <div className="screen-overlay"><TaskEditor task={modal.item} data={data} user={user} close={close} save={save} remove={remove} toggle={toggle} schedule={schedule} execute={execute}/></div>}
+    {modal?.type === 'event-detail' && <Modal title={modal.task?.title || modal.item.title} close={close}>
+      <EventTime event={modal.item}/><div className="task-actions">
+        {modal.task && !modal.task.is_completed && <button className="primary" onClick={() => execute(modal.task, modal.item, modal.events)}>タスクを始める</button>}
+        {modal.task && <button className="secondary" onClick={() => edit('tasks', modal.task)}>タスク詳細</button>}
+        <button className="secondary" onClick={() => edit('events', modal.item)}>予定を編集</button>
+      </div>
+    </Modal>}
+    {modal?.type === 'execution' && <div className="screen-overlay execution-overlay"><Execution task={modal.task} event={modal.item} events={modal.events} close={close} complete={task => setCompleted(task, true)}/></div>}
     {modal?.type === 'suggestions' && <Suggestions note={modal.item} close={() => setModal(null)} refresh={refresh}/>}
     {modal?.type === 'detail' && <CommunityDetail item={modal.item} user={user} close={() => setModal(null)} edit={edit} refresh={refresh}/>}
   </div>

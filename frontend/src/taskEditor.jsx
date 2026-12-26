@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import { getMode, send } from './api'
+import { Icon } from './icons'
+import { dueTimestamp, nowInJapan, urgency } from './schedule'
+
+function Field({ icon, label, children }) {
+  return <div className="editor-field"><Icon name={icon} size={18}/><div><span className="field-label">{label}</span>{children}</div></div>
+}
+
+export function TaskEditor({ task, data, user, close, save, remove, toggle, schedule, execute }) {
+  const due = task?.due_at ? nowInJapan(Date.parse(task.due_at)) : ''
+  const [form, setForm] = useState({
+    title: task?.title || '', description: task?.description || '', community: task?.community?.id ?? '',
+    date: due.slice(0, 10), time: due.slice(11, 16), minutes: task?.estimated_minutes ?? '',
+    importance: task?.importance ?? 3, note: task?.note_id ?? '', remind: task?.remind_at ? nowInJapan(Date.parse(task.remind_at)).slice(0, 16) : '',
+  })
+  const [source, setSource] = useState('')
+  const [image, setImage] = useState(null)
+  const [preview, setPreview] = useState('')
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
+  const [ideas, setIdeas] = useState(null)
+  const [communityName, setCommunityName] = useState('')
+  const [newCommunity, setNewCommunity] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const canMove = !task?.created_by || task.created_by.id === user.id
+  useEffect(() => {
+    if (!image) { setPreview(''); return }
+    const url = URL.createObjectURL(image)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [image])
+  const update = (key, value) => setForm(prev => ({ ...prev, [key]: value }))
+  const bind = key => ({ value: form[key], onChange: event => update(key, event.target.value) })
+  async function run(operation) {
+    setError(''); setBusy(true)
+    try { await operation() }
+    catch (e) { setError([e.message, ...Object.values(e.errors || {}).flat()].join(' ')) }
+    finally { setBusy(false) }
+  }
+  async function generate() {
+    await run(async () => {
+      const { data: result } = await send('/ai/task-suggestions', 'POST', note && source === 'note' ? { note_id: Number(note) } : { text: text.trim() })
+      setIdeas(result.suggestions)
+    })
+  }
+  function adopt(idea) {
+    const proposed = idea.due_at ? nowInJapan(Date.parse(idea.due_at)) : ''
+    setForm(prev => ({ ...prev, title: idea.title, description: idea.description ?? prev.description,
+      date: proposed ? proposed.slice(0, 10) : prev.date, time: proposed ? proposed.slice(11, 16) : prev.time,
+      minutes: idea.estimated_minutes ?? prev.minutes, importance: idea.importance ?? prev.importance,
+      note: source === 'note' ? note || prev.note : prev.note }))
+    setSource('')
+  }
+  const submit = event => {
+    event.preventDefault()
+    run(async () => {
+      const dueAt = dueTimestamp(form.date, form.time)
+      const body = { title: form.title.trim(), description: form.description || null,
+        due_at: dueAt, urgency: urgency(dueAt), importance: Number(form.importance),
+        estimated_minutes: Number(form.minutes) || null, note_id: Number(form.note) || null,
+        remind_at: form.remind ? form.remind + ':00+09:00' : null }
+      if (canMove) body.community_id = Number(form.community) || null
+      await save('tasks', task, body)
+      close()
+    })
+  }
+  return <section className="task-editor" role="dialog" aria-modal="true" aria-label={task ? 'タスクを編集' : 'タスクを追加'}>
+    <header className="screen-heading"><button className="back-button" aria-label="戻る" onClick={close}><Icon name="back"/></button><h1>{task ? 'タスクを編集' : 'タスクを追加'}</h1></header>
+    {!task && <div className="source-buttons">
+      <button onClick={() => { setSource(source === 'image' ? '' : 'image'); setIdeas(null) }}><Icon name="camera"/>スクショから</button>
+      <button onClick={() => { setSource(source === 'note' ? '' : 'note'); setIdeas(null) }}><Icon name="memo"/>メモから</button>
+    </div>}
+    {source && <section className="source-panel">
+      {source === 'image' ? <>
+        <label>スクリーンショット<input type="file" accept="image/*" onChange={e => setImage(e.target.files[0] || null)}/></label>
+        {preview && <img src={preview} alt="選択したスクリーンショット"/>}
+        <p className="muted">画像の文字を端末のテキスト認識などでコピーして貼り付けてください。</p>
+      </> : <label>保存済みメモ<select value={note} onChange={e => { setNote(e.target.value); setIdeas(null) }}><option value="">文章を入力</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>}
+      {(source === 'image' || !note) && <label>分解する文章<textarea maxLength={10000} value={text} onChange={e => { setText(e.target.value); setIdeas(null) }}/></label>}
+      {getMode() === 'mock' && <p className="muted">AI未接続です。固定のサンプルを表示します。</p>}
+      {getMode() === 'api' && <p className="muted">設定によって、文章が外部のAIサービスに送信される場合があります。</p>}
+      <button className="secondary" disabled={busy || (!(source === 'note' && note) && !text.trim())} onClick={generate}>{busy ? '取得中…' : '分解案を取得'}</button>
+      {ideas && (ideas.length ? ideas.map((idea, i) => <button key={i} className="notice" onClick={() => adopt(idea)}>{idea.title} <Icon name="arrow" size={16}/></button>) : <p>分解案はありません。</p>)}
+    </section>}
+    <form className="editor-form" onSubmit={submit}>
+      <Field icon="pen" label="タイトル"><input aria-label="タイトル" required maxLength={100} placeholder="タスク名を入力" {...bind('title')}/></Field>
+      <Field icon="community" label="コミュニティ"><select aria-label="コミュニティ" disabled={!canMove} {...bind('community')}>
+        <option value="">個人</option>{data.communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {newCommunity && !data.communities.some(c => c.id === newCommunity.id) && <option value={newCommunity.id}>{newCommunity.name}</option>}
+        <option value="new">＋ 新規追加</option>
+      </select>
+        {form.community === 'new' && <div className="inline-fields"><input aria-label="新しいコミュニティ名" maxLength={50} value={communityName} onChange={e => setCommunityName(e.target.value)}/><button type="button" className="secondary" disabled={busy || !communityName.trim()} onClick={() => run(async () => {
+          const { data: created } = await send('/communities', 'POST', { name: communityName.trim() })
+          setNewCommunity(created); update('community', created.id)
+        })}>作成</button></div>}
+      </Field>
+      <Field icon="calendar" label="締切"><div className="inline-fields"><input aria-label="締切日" type="date" {...bind('date')}/><input aria-label="締切時刻（任意）" type="time" disabled={!form.date} {...bind('time')}/></div></Field>
+      <Field icon="clock" label="作業時間"><input aria-label="作業時間（分）" type="number" min={1} max={1440} placeholder="分で入力" {...bind('minutes')}/></Field>
+      <Field icon="star" label="重要度"><div className="stars" role="group" aria-label="重要度">
+        {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={value + '段階'} aria-pressed={Number(form.importance) === value} className={value <= Number(form.importance) ? 'filled' : ''} onClick={() => update('importance', value)}><Icon name="star"/></button>)}
+      </div></Field>
+      <Field icon="memo" label="メモ"><textarea aria-label="メモ" maxLength={2000} rows={3} placeholder="補足・参考情報など" {...bind('description')}/></Field>
+      {task && <details className="advanced-task"><summary>通知・関連メモ</summary>
+        <label>通知時刻<input type="datetime-local" {...bind('remind')}/></label>
+        <label>関連メモ<select {...bind('note')}><option value="">なし</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>
+      </details>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary editor-submit" disabled={busy || form.community === 'new' || !form.title.trim()}>{busy ? '処理中…' : task ? '保存する' : '追加'}</button>
+      {task && <div className="task-actions">
+        {!task.is_completed && <button type="button" className="secondary" onClick={() => execute(task)}>タスクを始める</button>}
+        <button type="button" className="secondary" onClick={() => schedule(task)}>実行予定を追加</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => { await toggle(task); close() })}>{task.is_completed ? '未完了に戻す' : '完了にする'}</button>
+        <button type="button" className="delete" disabled={busy} onClick={() => { if (window.confirm('タスクを削除しますか？')) run(async () => { await remove('tasks', task); close() }) }}>削除</button>
+      </div>}
+    </form>
+  </section>
+}
