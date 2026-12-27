@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { CommunityDot } from './CommunityDot'
 import { request } from './api'
-import { activeCommute, clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, remainingLabel, shortTitle, urgency } from './schedule'
+import { activeCommute, clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, urgency } from './schedule'
 
 export function useSchedule(path, revision) {
   const [result, setResult] = useState(null)
@@ -80,27 +80,6 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
     </div></div>
     <button className="fab" aria-label="タスクを追加" onClick={add}><Icon name="plus" size={27}/></button>
   </>
-}
-
-export function TaskCards({ tasks, now, editingOrder, move, onTask, emptyAction, completed }) {
-  return <div className="ranked-list">
-    {!tasks.length && <section className="empty-state">
-      <p>{completed ? '完了したタスクはありません。' : '気になっていることを、まず1つ登録しましょう。'}</p>
-      {!completed && <button className="primary" onClick={emptyAction}>最初のタスクを登録</button>}
-    </section>}
-    {tasks.map((task, index) => <div key={task.id} className={`rank-card urgency-${urgency(task.due_at, now)} ${task.is_completed ? 'event-done' : ''}`}>
-      <span className="rank-number" aria-label={'順位 ' + (index + 1)}>{index + 1}</span>
-      <button className="rank-main" onClick={() => onTask(task)} aria-label={task.title}>
-        <strong className="community-title"><CommunityDot community={task.community}/><span>{shortTitle(task.title)}</span></strong>
-        <span className="rank-meta"><span><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
-          <span><Icon name="clock" size={15}/>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span></span>
-      </button>
-      {editingOrder && <div className="rank-controls">
-        <button aria-label={task.title + 'を上へ'} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-        <button aria-label={task.title + 'を下へ'} disabled={index === tasks.length - 1} onClick={() => move(index, 1)}>↓</button>
-      </div>}
-    </div>)}
-  </div>
 }
 
 const skyline = {

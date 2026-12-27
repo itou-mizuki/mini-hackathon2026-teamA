@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
 import { CommunityDot } from './CommunityDot'
 import { canSwitchMode, getMode, setMode, getToken, setToken, request, send, listAll } from './api'
-import { Today, TaskCards, Execution, EventTime, useSchedule } from './commute'
+import { Today, Execution, EventTime, useSchedule } from './commute'
+import { TaskCards, TaskViewMenu } from './TaskCards'
+import { filterTasks, readTaskLayout, saveTaskLayout } from './taskList'
 import { TaskEditor } from './taskEditor'
 import { clockAt, dateHeading, dateToday, minutesAt, nowInJapan, rankedTasks, shortTitle, urgency } from './schedule'
 import './style.css'
@@ -241,6 +243,8 @@ function Workspace({ user, mode, changeMode, logout }) {
   const menu = useRef(null)
   const [now, setNow] = useState(Date.now)
   const orderKey = 'commute-order-' + mode + '-' + user.id
+  const layoutKey = 'commute-layout-' + mode + '-' + user.id
+  const [taskLayout, setTaskLayout] = useState(() => readTaskLayout(localStorage, layoutKey))
   const [manualOrder, setManualOrder] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(orderKey))
@@ -307,7 +311,18 @@ function Workspace({ user, mode, changeMode, logout }) {
   const toggle = task => setCompleted(task, !task.is_completed)
   const unread = data.notifications.filter(n => !n.read_at).length
   const ordered = rankedTasks(data.tasks.filter(t => !!t.is_completed === completed), manualOrder, now)
-  const visible = ordered.filter(t => filter === 'all' || String(t.community?.id) === filter)
+  const visible = filterTasks(ordered, filter)
+  function changeTaskLayout(layout) {
+    setTaskLayout(layout)
+    saveTaskLayout(localStorage, layoutKey, layout)
+    if (layout === 'grid') setOrdering(false)
+  }
+  function toggleOrdering() {
+    if (taskLayout === 'grid') {
+      changeTaskLayout('list')
+      setOrdering(true)
+    } else setOrdering(!ordering)
+  }
   function storeOrder(ids) {
     setManualOrder(ids)
     localStorage.setItem(orderKey, JSON.stringify(ids))
@@ -360,15 +375,20 @@ function Workspace({ user, mode, changeMode, logout }) {
         {loading && <p className="loading" role="status">読み込み中…</p>}
         {page === 'home' && <Today date={date} tasks={data.tasks} schedule={todaySchedule} now={now} onCalendar={() => navigate('calendar')} onEvent={openEvent} add={() => edit('tasks')} addEvent={addEvent}/>}
         {page === 'tasks' && <>
-          <header className="screen-heading"><h1>タスク一覧</h1><div className="inline-fields"><button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}><Icon name="sort"/></button><button className="icon-button" aria-label="タスクを追加" onClick={addTask}><Icon name="plus"/></button></div></header>
-          <div className="community-tabs" aria-label="コミュニティ">
+          <header className="screen-heading"><h1>タスク一覧</h1><div className="task-header-actions">
+            <TaskViewMenu layout={taskLayout} onChange={changeTaskLayout}/>
+            <button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={toggleOrdering}><Icon name="sort"/></button>
+            <button className="icon-button" aria-label="タスクを追加" onClick={addTask}><Icon name="plus"/></button>
+          </div></header>
+          <div className="community-tabs task-community-tabs" aria-label="コミュニティ">
             <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>すべて</button>
+            <button aria-pressed={filter === 'personal'} onClick={() => setFilter('personal')}>個人</button>
             {data.communities.map(community => <button key={community.id} aria-pressed={filter === String(community.id)} onClick={() => setFilter(String(community.id))}>
               <CommunityDot community={community}/>{community.name}
             </button>)}
           </div>
           {ordering && <button className="text-button" onClick={() => storeOrder([])}>自動順位に戻す</button>}
-          {(!loading || visible.length > 0) && <TaskCards tasks={visible} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)} emptyAction={addTask} completed={completed}/>}
+          {(!loading || visible.length > 0) && <TaskCards tasks={visible} layout={taskLayout} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)} emptyAction={addTask} completed={completed}/>}
           <button className="text-button completed-switch" onClick={() => showCompleted(!completed)}>{completed ? '未完了を見る' : '完了済みを見る'}</button>
         </>}
         {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent} now={now}/>}
