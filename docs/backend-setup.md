@@ -58,14 +58,14 @@ docker compose exec app php artisan db:seed
 | 項目 | 内容 |
 |---|---|
 | `FRONTEND_URL` | CORSで許可するURL。既定は `http://localhost:5173`。カンマ区切りで複数可 |
-| `AI_DRIVER` | `mock`（既定）、`openai`、`none` |
+| `AI_DRIVER` | `openai`（`.env.example` の既定）、`none`。`mock` はテスト専用 |
 | `AI_API_KEY`、`AI_MODEL` | `openai` のときに必要 |
 
 ### AI機能
 
-- `mock`: **AIは使いません。** 改行と句読点で文を区切るだけの開発用です。外部には何も送信しません
+- `mock`: テスト専用です。外部には何も送信しません
 - `openai`: OpenAI互換のAPIを使います。メモの内容が外部サービスに送信され、利用料がかかる場合があります
-- `none`: `503` を返します
+- `none`: `503` を返します。`openai` でもキーまたはモデルが未設定なら `503` です
 
 ## 困ったとき
 
