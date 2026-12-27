@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --blue: #0068D9;
-  --deep: #003B80;
-  --medium: #65B4F5;
-  --light: #E4F2FC;
+  --blue: #3286CF;
+  --deep: #215C8E;
+  --medium: #9DCFF2;
+  --light: #DCEFFC;
+  --surface: #EFF6FC;
   --white: #FFFFFF;
-  --ink: #10294D;
-  --muted: #58718D;
-  --border: #CFE2F3;
+  --ink: #18344D;
+  --muted: #52677E;
+  --border: #D6E5F1;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -258,3 +259,49 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   .celebrate, .train-scenery svg { animation: none; }
 }
+
+/* Shared surfaces and priority hierarchy */
+.primary, .floating-add, .fab, .community-tabs button[aria-pressed=true], .calendar-day.selected .date-number {
+  background: var(--deep);
+  color: white;
+}
+.community-tabs button[aria-pressed=true] { border-color: var(--deep); }
+.rank-card, .rank-card.urgency-1, .rank-card.urgency-2, .rank-card.urgency-3, .rank-card.urgency-4, .rank-card.urgency-5 {
+  background: var(--surface);
+  color: var(--ink);
+}
+.rank-card.urgency-5 button:focus-visible { outline-color: var(--deep); }
+.ranked-grid .rank-row:has(.urgency-5) .rank-number { color: var(--ink); }
+.priority-first .rank-card { background: var(--light); }
+.priority-first .rank-main { padding: 16px 14px 16px 18px; }
+.priority-first .rank-main strong { font-size: 21px; white-space: normal; overflow-wrap: anywhere; }
+.priority-label { display: block; color: var(--deep); font-size: 13px; font-weight: 750; margin-bottom: 6px; }
+.priority-risk { display: grid; gap: 3px; border-block: 1px solid var(--border); padding: 8px 0; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+.priority-risk b { color: var(--deep); }
+.priority-first .rank-meta { font-size: 14px; font-weight: 750; }
+.rank-meta { color: var(--ink); }
+.rank-schedule { color: var(--muted); }
+.ranked-grid .priority-first { grid-column: 1 / -1; }
+.ranked-grid .priority-first .rank-main { display: block; }
+.ranked-grid .priority-first .priority-label { padding-left: 18px; }
+.ranked-grid .priority-first .rank-community { display: block; text-align: left; padding: 0; }
+.ranked-grid .rank-row:has(.urgency-5) .rank-number { color: var(--ink); }
+.urgency-1, .urgency-2 { background: var(--surface); color: var(--ink); }
+.urgency-3 { background: var(--light); color: var(--ink); }
+.urgency-4 { background: #C4E2F8; color: var(--ink); }
+.urgency-5 { background: #A9D4F3; color: var(--ink); }
+.travel-band { background: var(--light); color: var(--deep); }
+.external-event { background: white; color: var(--deep); border: 1px dashed var(--blue); }
+.execution { background: var(--light); color: var(--ink); }
+.execution .back-button { color: var(--deep); }
+.execution .back-button:hover, .achieve, .ride { background: var(--deep); color: white; }
+.timer-face { background: var(--light); }
+.timer::before { background: conic-gradient(var(--deep) var(--remaining), var(--medium) 0); }
+.timer-final::before { background: conic-gradient(var(--blue) var(--remaining), var(--medium) 0); }
+.timer-final .timer-face strong { color: var(--deep); }
+.completion { color: var(--deep); }
+.pause { background: white; color: var(--deep); }
+.train-scenery svg { fill: var(--deep); }
+.train-scenery .train-scenery-near { fill: var(--blue); }
+.time-slot-list button, .suggestion, .memo-card { background: var(--surface); }
+.time-slot-list button[aria-pressed=true] { border-color: var(--deep); background: var(--light); }
