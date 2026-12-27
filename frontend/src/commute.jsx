@@ -24,22 +24,49 @@ export function EventTime({ event }) {
   return <span>{event.all_day ? '終日' : `${event.start_time}–${event.end_time}（${duration(event)}分）`}</span>
 }
 
+// Only overlapping cards need to share the available width.
+function cardWidths(entries) {
+  const widths = new Map()
+  let group = [], end = -1
+  function finish() {
+    const count = Math.max(1, ...group.map(entry => entry.lane + 1))
+    group.forEach(entry => widths.set(entry.event.id, count))
+    group = []
+  }
+  for (const entry of entries.filter(({ event }) => !commute(event)).sort((a, b) => a.targetStart - b.targetStart)) {
+    if (entry.targetStart >= end) finish()
+    group.push(entry)
+    end = Math.max(end, entry.targetEnd)
+  }
+  finish()
+  return widths
+}
+
 export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, addEvent }) {
   const { data, error, google } = schedule
-  const scale = 2
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight)
+  useLayoutEffect(() => {
+    const resize = () => setViewportHeight(window.innerHeight)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const hourHeight = Math.min(44, Math.max(36, (viewportHeight - 240) / 15))
+  const scale = hourHeight / 60
   const allDay = data?.events.filter(event => event.all_day) || []
-  const { entries, lanes } = layoutDay(data?.events.filter(event => !event.all_day) || [], 44 / scale)
+  const { entries } = layoutDay(data?.events.filter(event => !event.all_day) || [], 20 / scale)
+  const widths = cardWidths(entries)
   const travelEntries = entries.filter(({ event }) => commute(event))
-  const ticks = Array.from({ length: 48 }, (_, i) => i * 30)
+  const ticks = Array.from({ length: 24 }, (_, i) => i * 60)
   const currentTime = nowInJapan(now).slice(11, 16)
   const currentMinute = minutesAt(currentTime)
   const viewport = useRef(null)
   const positionedDate = useRef(null)
   useLayoutEffect(() => {
-    if (positionedDate.current === date) return
-    viewport.current.scrollTop = Math.max(0, (Math.floor(currentMinute / 30) * 30 - 30) * scale)
+    if ((!data && !error) || positionedDate.current === date) return
+    const first = entries.length ? Math.min(360, Math.floor(entries[0].start / 60) * 60) : 360
+    viewport.current.scrollTop = first * scale
     positionedDate.current = date
-  }, [date, currentMinute])
+  }, [date, scale, data, error, entries])
   return <>
     <header className="screen-heading"><h1>{dateHeading(date)}</h1><button className="icon-button" aria-label="カレンダーを開く" onClick={onCalendar}><Icon name="calendar"/></button></header>
     {error && <p role="alert" className="error">{error}</p>}
@@ -52,7 +79,7 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
     </section>}
     <p className="timeline-hint">時刻を選ぶと予定を追加できます。</p>
     <div className="timeline-scroll" ref={viewport} aria-label="今日の時間軸">
-    <div className="timeline" style={{ height: 1440 * scale }}>
+    <div className="timeline" style={{ height: 1440 * scale, '--hour-height': hourHeight + 'px' }}>
       {ticks.map(tick => <div className="timeline-tick" key={tick} style={{ top: tick * scale }}>
         <button aria-label={clockAt(tick) + 'に予定を追加'} onClick={() => addEvent(tick)}>{clockAt(tick)}</button>
       </div>)}
@@ -60,13 +87,14 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
         <time aria-label={'現在時刻 ' + currentTime}>{currentTime}</time>
       </div>
       <div className="timeline-events">
-        {travelEntries.map(({ event, start, end }) => <div className="travel-band" key={event.id} style={{ top: start * scale, height: (end - start) * scale }}>
-          <button onClick={() => onEvent(event, data.events)} aria-label={`${event.title} ${event.start_time}–${event.end_time}`}><Icon name="train" size={21}/></button>
-          <span><strong>{event.title}</strong><EventTime event={event}/></span>
+        {travelEntries.map(({ event, targetStart, targetEnd }) => <div className="travel-band" key={event.id} style={{ top: targetStart * scale, height: (targetEnd - targetStart) * scale }}>
+          <button onClick={() => onEvent(event, data.events)} aria-label={`${event.title} ${event.start_time}–${event.end_time}`}><Icon name="train" size={16}/></button>
+          <span><strong>{event.title}</strong>{duration(event) * scale >= 34 && <EventTime event={event}/>}</span>
         </div>)}
         {entries.map(({ event, start: from, end: until, targetStart, targetEnd, lane }) => {
           if (commute(event)) return null
           const task = tasks.find(t => t.id === event.task_id)
+          const lanes = widths.get(event.id)
           const onTravel = lane === 0 && travelEntries.some(entry => entry.start < targetEnd && targetStart < entry.end)
           const inset = onTravel ? `min(44px, ${35 / lanes}%)` : '0px'
           return <button key={event.id}
@@ -76,8 +104,8 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
               width: `calc(${100 / lanes}% - ${inset})` }}
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
             <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`}
-              style={{ top: (from - targetStart) * scale, height: (until - from) * scale, '--task-community-color': communityColor(task?.community) || 'transparent' }}>
-              <strong className="community-title"><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
+              style={{ top: 0, height: (targetEnd - targetStart) * scale, '--task-community-color': communityColor(task?.community) || 'transparent' }}>
+              <strong className="community-title"><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong>{(until - from) * scale >= 34 && <EventTime event={event}/>}
             </span>
           </button>
         })}

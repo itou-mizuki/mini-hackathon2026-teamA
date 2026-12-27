@@ -58,16 +58,16 @@ p { overflow-wrap: anywhere; }
 .mobile-nav button.selected { color: var(--blue); }
 .mobile-nav button.selected svg { stroke-width: 2.5; }
 .fab { position: fixed; z-index: 4; bottom: calc(74px + env(safe-area-inset-bottom)); right: max(16px, calc((100% - var(--shell)) / 2 + 16px)); width: 52px; height: 52px; display: grid; place-items: center; color: white; background: var(--blue); border-radius: 50%; }
-.timeline-scroll { max-height: min(70dvh, 740px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior-y: contain; }
-.timeline { position: relative; margin: 24px 0 24px 53px; border-left: 2px solid var(--blue); }
+.timeline-scroll { max-height: min(calc(100dvh - 240px), 740px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior-y: contain; }
+.timeline { position: relative; margin: 16px 0 12px 48px; border-left: 2px solid var(--blue); background: linear-gradient(to bottom, transparent calc(50% - 1px), #EDF2F7 calc(50% - 1px), #EDF2F7 50%, transparent 50%); background-size: 100% var(--hour-height); }
 .timeline-hint, .section-intro { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .timeline-tick { position: absolute; left: -2px; right: 0; height: 0; }
 .timeline-tick::before { content: ""; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; background: var(--blue); border-radius: 50%; }
-.timeline-tick button { position: absolute; right: calc(100% + 3px); width: 48px; height: 44px; border-radius: 8px; transform: translateY(-50%); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timeline-tick button { position: absolute; right: calc(100% + 3px); width: 44px; height: 30px; border-radius: 6px; transform: translateY(-50%); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .timeline-tick button:hover { background: var(--light); }
 .timeline-events { position: absolute; inset: 0 0 0 9px; }
-.timeline-hit { position: absolute; z-index: 2; min-height: 44px; border-radius: 8px; text-align: left; }
-.timeline-event { position: absolute; inset-inline: 0; display: block; border-radius: 8px; padding-inline: 6px; overflow: hidden; }
+.timeline-hit { position: absolute; z-index: 2; min-height: 20px; border-radius: 5px; text-align: left; }
+.timeline-event { position: absolute; inset-inline: 0; display: flex; flex-direction: column; justify-content: center; border-radius: 5px; padding-inline: 6px; overflow: hidden; }
 .timeline-event strong, .timeline-event > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-event strong { font-size: 12px; line-height: 16px; }
 .timeline-event > span { font-size: 11px; line-height: 13px; }
@@ -76,7 +76,7 @@ p { overflow-wrap: anywhere; }
 .timeline-now { position: absolute; z-index: 3; inset-inline: 0; height: 0; border-top: 1px solid var(--blue); pointer-events: none; }
 .timeline-now time { position: absolute; right: 0; bottom: 1px; border-radius: 4px; padding: 0 4px; background: var(--blue); color: white; font-size: 10px; }
 .travel-band { position: absolute; inset-inline: 0; color: var(--deep); background: var(--light); display: flex; align-items: flex-start; border-block: 1px solid var(--border); }
-.travel-band button { flex: 0 0 44px; min-height: 44px; display: grid; place-items: center; border-radius: 8px; }
+.travel-band button { flex: 0 0 28px; height: 100%; min-height: 0; display: grid; place-items: center; border-radius: 5px; }
 .travel-band > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 11px; line-height: 14px; padding: 0 4px 0 0; }
 .urgency-1, .urgency-2 { background: var(--light); color: var(--ink); }
 .urgency-3 { background: color-mix(in srgb, var(--medium) 36%, white); color: var(--ink); }
@@ -490,6 +490,16 @@ h1 { font-size: 24px; font-weight: 800; }
 .timeline { border-left-width: 1px; border-left-color: var(--border); }
 .timeline-tick::before { width: 5px; height: 5px; top: -2px; left: -1px; }
 .timeline-tick button { color: var(--muted); font-weight: 600; }
+.timeline-tick::after { content: ""; position: absolute; left: 2px; right: 0; top: 0; border-top: 1px solid var(--border); pointer-events: none; }
+.timeline-hint { font-size: 12px; margin-bottom: 4px; }
+.timeline-event strong { font-size: 12px; line-height: 16px; }
+.timeline-event > span { font-size: 10px; line-height: 14px; }
+.timeline-event { padding-inline: 5px 3px; }
+.timeline-event:has(> span) { justify-content: flex-start; padding-block: 2px; }
+.timeline-event:is(.urgency-1, .urgency-2) { background: #EEF6FC; }
+.timeline-event.external-event { background: white; }
+.travel-band { align-items: center; overflow: hidden; }
+.travel-band > span { flex-wrap: nowrap; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .editor-field { display: block; }
 .editor-field > svg { display: none; }
 .editor-form { gap: 12px; }
