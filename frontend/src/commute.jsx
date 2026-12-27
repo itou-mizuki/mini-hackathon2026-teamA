@@ -143,6 +143,6 @@ export function Execution({ task, event, todayEvents, close, complete }) {
     <div className="execution-actions"><button className="pause" disabled={!left || status === 'done'} aria-label={end === null ? '再開' : '一時停止'} onClick={toggle}><Icon name={end === null ? 'play' : 'pause'}/></button>
       <button className="achieve" disabled={status === 'saving' || status === 'done'} onClick={finish}><Icon name="tasks"/>{status === 'saving' ? '保存中…' : '達成'}</button></div>
     {status === 'error' && <p role="alert">完了を保存できませんでした。再度お試しください。</p>}
-    <div className="ride"><Icon name="train" size={28}/><div>通学の残り時間<strong>{ride ? 'あと ' + (minutesAt(ride.end_time) - minuteNow) + ' 分' : '移動中の予定なし'}</strong></div></div>
+    {ride && <div className="ride"><Icon name="train" size={28}/><div>通学の残り時間<strong>あと {minutesAt(ride.end_time) - minuteNow} 分</strong></div></div>}
   </section>
 }

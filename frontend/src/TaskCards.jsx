@@ -50,12 +50,12 @@ export function TaskCards({ tasks, layout, now, editingOrder, move, onTask, empt
         <div className={`rank-card urgency-${urgency(task.due_at, now)} ${task.is_completed ? 'event-done' : ''}`}
           style={color ? { '--task-community-color': color } : undefined}>
           <button className="rank-main" onClick={() => onTask(task)} aria-label={task.title}>
-            {index === 0 && !completed && <span className="priority-label">今やるべきこと</span>}
-            <strong>{shortTitle(task.title)}</strong>
-            {index === 0 && !completed && task.due_at && <span className="priority-risk"><b>締切への影響</b><span>{Date.parse(task.due_at) <= now ? '締切を過ぎています。' : '未完了のまま締切を迎える可能性があります。'}</span></span>}
+            {index === 0 && !completed && <span className="priority-heading"><span className="priority-label">今やるべきこと</span><span>{task.community?.name || '個人'}</span></span>}
+            <strong>{index === 0 && !completed ? task.title : shortTitle(task.title)}</strong>
+            {index === 0 && !completed && <span className="priority-risk"><b>やらなかったときのリスク</b><span>{!task.due_at ? '締切は設定されていません。' : Date.parse(task.due_at) <= now ? '締切を過ぎています。' : remainingLabel(task.due_at, now) + 'で締切を迎えます。'}</span></span>}
             <span className="rank-meta">
-              <span className={task.due_at && Date.parse(task.due_at) - now <= 86400000 ? 'deadline-near' : ''}><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
-              <span><Icon name="clock" size={15}/>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span>
+              <span className={task.due_at && Date.parse(task.due_at) - now <= 86400000 ? 'deadline-near' : ''}><small className="metric-label">締切</small><span>{remainingLabel(task.due_at, now)}</span></span>
+              <span><small className="metric-label">所要時間</small><span>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span></span>
               {!task.is_completed && typeof task.scheduled_for_user === 'boolean' && <span className="rank-schedule">
                 <Icon name={task.scheduled_for_user ? 'check' : 'calendar'} size={14}/>{task.scheduled_for_user ? '予定済み' : '未配置'}
               </span>}

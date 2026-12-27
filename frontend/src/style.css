@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --blue: #3286CF;
-  --deep: #215C8E;
+  --blue: #287BB5;
+  --deep: #215F8C;
   --medium: #9DCFF2;
-  --light: #DCEFFC;
-  --surface: #EFF6FC;
+  --light: #E5F2FB;
+  --surface: #F4F7FA;
+  --priority: #C5E4FA;
   --white: #FFFFFF;
-  --ink: #18344D;
-  --muted: #52677E;
-  --border: #D6E5F1;
+  --ink: #17354D;
+  --muted: #64748B;
+  --border: #E2E8F0;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -405,3 +406,33 @@ textarea { resize: vertical; }
 .timeline-event > span { font-size: 12px; line-height: 15px; }
 .day-event strong { font-size: 14px; font-weight: 750; }
 .calendar-chip.community-title { padding-left: 3px; font-weight: 700; }
+
+/* Screen hierarchy */
+h1 { font-size: 24px; font-weight: 800; }
+.priority-first .rank-card { background: var(--priority); min-height: clamp(260px, 33dvh, 290px); }
+.priority-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; font-size: 13px; font-weight: 700; }
+.priority-heading > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.priority-first .rank-main { padding: 16px 16px 14px 21px; gap: 10px; }
+.priority-first .rank-main strong { font-size: 25px; line-height: 1.25; font-weight: 800; }
+.priority-risk { gap: 2px; line-height: 1.45; }
+.priority-risk b { font-size: 13px; color: var(--ink); }
+.priority-first .rank-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; padding-top: 10px; }
+.priority-first .rank-meta > span:not(.rank-schedule) { display: grid; gap: 2px; align-content: start; }
+.priority-first .rank-meta > span:nth-child(2) { border-left: 1px solid #A8CDE7; padding-left: 12px; }
+.metric-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.priority-first .rank-meta > span > span { font-size: clamp(26px, 8vw, 32px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.priority-first .rank-meta .rank-schedule { display: flex; }
+.rank-card:not(.event-done), .ranked-grid .rank-card:not(.event-done) { color: var(--ink); }
+.rank-row:not(.priority-first) .rank-card { background: var(--surface); }
+.rank-row:not(.priority-first) .rank-main { padding-block: 8px; gap: 3px; }
+.rank-row:not(.priority-first) .rank-meta { display: flex; font-size: 12px; gap: 4px 10px; }
+.rank-row:not(.priority-first) .rank-meta > span { gap: 3px; }
+.rank-row:not(.priority-first) .metric-label { display: none; }
+.rank-row:not(.priority-first) .deadline-near { font-size: 15px; font-weight: 800; color: var(--deep); }
+.ranked-grid .rank-row:not(.priority-first) .rank-main { min-height: 106px; }
+.execution { background: var(--light); }
+.timer-face strong { font-size: clamp(48px, 13vw, 56px); font-weight: 800; }
+.execution-actions .achieve { background: var(--blue); color: white; border-color: var(--blue); }
+.source-buttons button { display: flex; justify-content: center; min-height: 44px; }
+.calendar-grid { border-color: var(--border); }
+.task-editor h1 { font-size: 24px; }
