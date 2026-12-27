@@ -19,6 +19,7 @@ test('scenery has an active commute only inside the current local travel slot', 
   assert.equal(activeCommute([ride], at('09:00')), undefined)
   assert.equal(activeCommute([{ ...ride, date: '2026-12-26' }], at('08:30')), undefined)
   assert.equal(activeCommute([{ ...ride, task_id: 2 }], at('08:30')), undefined)
+  assert.equal(activeCommute([{ ...ride, source: 'google' }], at('08:30')), undefined)
 })
 
 test('urgency changes at deadline boundaries and leaves saved manual order intact', () => {

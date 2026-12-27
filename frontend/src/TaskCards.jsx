@@ -56,6 +56,9 @@ export function TaskCards({ tasks, layout, now, editingOrder, move, onTask, empt
             <span className="rank-meta">
               <span><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
               <span><Icon name="clock" size={15}/>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span>
+              {!task.is_completed && typeof task.scheduled_for_user === 'boolean' && <span className="rank-schedule">
+                <Icon name={task.scheduled_for_user ? 'check' : 'calendar'} size={14}/>{task.scheduled_for_user ? '予定済み' : '未配置'}
+              </span>}
             </span>
           </button>
           {layout === 'list' && editingOrder && <div className="rank-controls">

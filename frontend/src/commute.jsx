@@ -4,12 +4,14 @@ import { CommunityDot } from './CommunityDot'
 import { request } from './api'
 import { activeCommute, clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, urgency } from './schedule'
 
+const calendarDay = day => ({ ...day, events: [...day.events, ...(day.external_events || [])].sort((a, b) => a.start_time.localeCompare(b.start_time)) })
+
 export function useSchedule(path, revision) {
   const [result, setResult] = useState(null)
   useEffect(() => {
     let active = true
-    request(path).then(({ data }) => {
-      if (active) setResult({ path, revision, data })
+    request(path).then(({ data, google }) => {
+      if (active) setResult({ path, revision, google, data: data.days ? { ...data, days: data.days.map(calendarDay) } : calendarDay(data) })
     }).catch(error => {
       if (active) setResult({ path, revision, error: error.message })
     })
@@ -19,13 +21,14 @@ export function useSchedule(path, revision) {
 }
 
 export function EventTime({ event }) {
-  return <span>{event.start_time}–{event.end_time}（{duration(event)}分）</span>
+  return <span>{event.all_day ? '終日' : `${event.start_time}–${event.end_time}（${duration(event)}分）`}</span>
 }
 
 export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, addEvent }) {
-  const { data, error } = schedule
+  const { data, error, google } = schedule
   const scale = 2
-  const { entries, lanes } = layoutDay(data?.events || [], 44 / scale)
+  const allDay = data?.events.filter(event => event.all_day) || []
+  const { entries, lanes } = layoutDay(data?.events.filter(event => !event.all_day) || [], 44 / scale)
   const travelEntries = entries.filter(({ event }) => commute(event))
   const ticks = Array.from({ length: 48 }, (_, i) => i * 30)
   const currentTime = nowInJapan(now).slice(11, 16)
@@ -41,7 +44,9 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
     <header className="screen-heading"><h1>{dateHeading(date)}</h1><button className="icon-button" aria-label="カレンダーを開く" onClick={onCalendar}><Icon name="calendar"/></button></header>
     {error && <p role="alert" className="error">{error}</p>}
     {!data && !error && <p role="status">予定を読み込み中…</p>}
-    {data && !entries.length && <section className="empty-state">
+    {google?.stale && <p className="muted">Google の予定は最終同期時点の内容です。</p>}
+    {allDay.map(event => <button className="day-event external-event" key={event.id} onClick={() => onEvent(event, data.events)}><strong>G · {event.title}</strong><EventTime event={event}/></button>)}
+    {data && !entries.length && !allDay.length && <section className="empty-state">
       <p>まずは通学時間や、今日やることを予定に入れてみましょう。</p>
       <button className="primary" onClick={() => addEvent()}>最初の予定を追加</button>
     </section>}
@@ -70,9 +75,9 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
               left: `calc(${lane * 100 / lanes}% + ${inset})`,
               width: `calc(${100 / lanes}% - ${inset})` }}
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
-            <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''}`}
+            <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`}
               style={{ top: (from - targetStart) * scale, height: (until - from) * scale }}>
-              <strong className="community-title"><CommunityDot community={task?.community}/><span>{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
+              <strong className="community-title"><CommunityDot community={task?.community}/><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
             </span>
           </button>
         })}
@@ -127,6 +132,7 @@ export function Execution({ task, event, todayEvents, close, complete }) {
     } catch { setStatus('error') }
   }
   return <section className="execution" role="dialog" aria-modal="true" aria-label="タスクを終わらせる">
+    {status !== 'done' && <span className="sr-only">{end === null ? '一時停止中' : '実行中'}</span>}
     {ride && <TrainScenery/>}
     <header className="screen-heading"><button className="back-button" onClick={close} aria-label="戻る"><Icon name="back"/></button><h1>タスクを終わらせる</h1></header>
     <h2>{task.title}</h2>

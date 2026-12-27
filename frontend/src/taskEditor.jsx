@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { getMode, send } from './api'
 import { Icon } from './icons'
 import { CommunityDot } from './CommunityDot'
+import { TimeChoices } from './Planner'
 import { dueTimestamp, nowInJapan, urgency } from './schedule'
 
 function Field({ icon, label, children }) {
@@ -10,12 +11,16 @@ function Field({ icon, label, children }) {
 
 export function TaskEditor({ task, initialCommunity, draftNote, data, user, close, save, remove, toggle, schedule, execute }) {
   const formId = useId()
+  const [requestId] = useState(() => globalThis.crypto?.randomUUID?.())
+  const [startAt, setStartAt] = useState(null)
+  const apiMode = getMode() === 'api'
   const due = task?.due_at ? nowInJapan(Date.parse(task.due_at)) : ''
   const noteTitle = (draftNote?.title || draftNote?.body.trim().split(/\r?\n/, 1)[0] || '').slice(0, 100)
   const [form, setForm] = useState({
     title: task?.title || noteTitle, description: task?.description || draftNote?.body.slice(0, 2000) || '', community: task?.community?.id ?? initialCommunity ?? '',
     date: due.slice(0, 10), time: due.slice(11, 16), minutes: task?.estimated_minutes ?? '',
     importance: task?.importance ?? 3, note: task?.note_id ?? draftNote?.id ?? '', remind: task?.remind_at ? nowInJapan(Date.parse(task.remind_at)).slice(0, 16) : '',
+    intent: task?.intent || '', on_train: !!task?.on_train,
   })
   const [source, setSource] = useState('')
   const [image, setImage] = useState(null)
@@ -36,7 +41,10 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [image])
-  const update = (key, value) => setForm(prev => ({ ...prev, [key]: value }))
+  const update = (key, value) => {
+    if (['date', 'time', 'minutes', 'on_train'].includes(key)) setStartAt(null)
+    setForm(prev => ({ ...prev, [key]: value }))
+  }
   const bind = key => ({ value: form[key], onChange: event => update(key, event.target.value) })
   async function run(operation) {
     setError(''); setBusy(true)
@@ -57,6 +65,7 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
       minutes: idea.estimated_minutes ?? prev.minutes, importance: idea.importance ?? prev.importance,
       note: source === 'note' ? note || prev.note : prev.note }))
     setSource('')
+    setStartAt(null)
   }
   const submit = event => {
     event.preventDefault()
@@ -65,7 +74,12 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
       const body = { title: form.title.trim(), description: form.description || null,
         due_at: dueAt, urgency: urgency(dueAt), importance: Number(form.importance),
         estimated_minutes: Number(form.minutes) || null, note_id: Number(form.note) || null,
-        remind_at: form.remind ? form.remind + ':00+09:00' : null }
+        remind_at: form.remind ? form.remind + ':00+09:00' : null,
+        intent: form.intent || null, on_train: form.on_train }
+      if (!task && apiMode) {
+        body.client_request_id = requestId
+        if (startAt) body.start_at = startAt
+      }
       if (canMove) body.community_id = Number(form.community) || null
       await save('tasks', task, body)
       close()
@@ -114,13 +128,23 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
         {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={value + '段階'} aria-pressed={Number(form.importance) === value} className={value <= Number(form.importance) ? 'filled' : ''} onClick={() => update('importance', value)}><Icon name="star"/></button>)}
       </div></Field>
       <Field icon="memo" label="メモ"><textarea aria-label="メモ" maxLength={2000} rows={3} placeholder="補足・参考情報など" {...bind('description')}/></Field>
+      <details className="advanced-task"><summary>タスクの種類・移動中の設定</summary>
+        <label>種類<select {...bind('intent')}><option value="">指定なし</option><option value="want">やりたいこと</option><option value="must">やるべきこと</option></select></label>
+        <label className="inline-label"><input type="checkbox" checked={form.on_train} onChange={e => update('on_train', e.target.checked)}/>電車内でできる</label>
+      </details>
+      {!task && apiMode && <section className="planner-section">
+        <h2>いつ実行しますか？</h2>
+        <TimeChoices key={JSON.stringify([form.date, form.time, form.minutes, form.on_train])} dueAt={dueTimestamp(form.date, form.time)}
+          minutes={form.minutes} onTrain={form.on_train} startAt={startAt} onChange={setStartAt}/>
+        {!startAt && <p className="muted">今は決めず、あとで予定に入れられます。</p>}
+      </section>}
       {task && <details className="advanced-task"><summary>通知・関連メモ</summary>
         <label>通知時刻<input type="datetime-local" {...bind('remind')}/></label>
         <label>関連メモ<select {...bind('note')}><option value="">なし</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>
       </details>}
       {task && <div className="task-actions">
         {!task.is_completed && <button type="button" className="secondary" onClick={() => execute(task)}>タスクを始める</button>}
-        <button type="button" className="secondary" onClick={() => schedule(task)}>実行予定を追加</button>
+        <button type="button" className="secondary" onClick={() => schedule(task)}>{apiMode ? task.scheduled_for_user ? '実行予定を確認・変更' : '実行時間を決める' : '実行予定を追加'}</button>
         <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => { await toggle(task); close() })}>{task.is_completed ? '未完了に戻す' : '完了にする'}</button>
         <button type="button" className="delete" disabled={busy} onClick={() => { if (window.confirm('タスクを削除しますか？')) run(async () => { await remove('tasks', task); close() }) }}>削除</button>
       </div>}
@@ -128,7 +152,7 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
     </div>
     <footer className="editor-footer">
       {error && <p className="error" role="alert">{error}</p>}
-      <button form={formId} className="primary editor-submit" disabled={busy || form.community === 'new' || !form.title.trim()}>{busy ? '処理中…' : task ? '保存する' : '追加'}</button>
+      <button form={formId} className="primary editor-submit" disabled={busy || form.community === 'new' || !form.title.trim()}>{busy ? '処理中…' : task ? '保存する' : startAt ? 'タスクと実行予定を登録する' : 'タスクを登録する'}</button>
     </footer>
   </section>
 }

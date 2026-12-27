@@ -37,7 +37,8 @@ export function rankedTasks(tasks, manualOrder, now) {
 export const minutesAt = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 export const clockAt = minutes => [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
 export const duration = event => minutesAt(event.end_time) - minutesAt(event.start_time)
-export const commute = event => !event.task_id && /^(移動|通学|電車)(?:$|[\s：:（(])/.test(event.title)
+export const commute = event => event.source !== 'google' && !event.task_id && (event.kind === 'train'
+  || (!event.kind && /^(移動|通学|電車)(?:$|[\s：:（(])/.test(event.title)))
 export function activeCommute(events, now) {
   const local = nowInJapan(now)
   const minute = minutesAt(local.slice(11, 16))

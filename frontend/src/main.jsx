@@ -7,6 +7,8 @@ import { Today, Execution, EventTime, useSchedule } from './commute'
 import { TaskCards, TaskViewMenu } from './TaskCards'
 import { filterTasks, readTaskLayout, saveTaskLayout } from './taskList'
 import { TaskEditor } from './taskEditor'
+import { ScheduleEditor } from './Planner'
+import { useGoogleCalendar, GoogleSettings } from './googleCalendar'
 import { clockAt, dateHeading, dateToday, minutesAt, nowInJapan, rankedTasks, shortTitle, urgency } from './schedule'
 import './style.css'
 
@@ -71,7 +73,7 @@ function Auth({ mode, change, onAuth }) {
 }
 
 function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
-  const [form, setForm] = useState(() => type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '' }
+  const [form, setForm] = useState(() => type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '', kind: item?.kind || '' }
     : { title: item?.title || '', name: item?.name || '', body: item?.body || '', description: item?.description || '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -85,7 +87,7 @@ function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
     setBusy(true); setError('')
     const body = type === 'notes' ? { title: form.title || null, body: form.body }
       : type === 'communities' ? { name: form.name, description: form.description || null }
-        : { title: form.title, date: form.date, start_time: form.start_time, end_time: form.end_time, task_id: form.task_id ? Number(form.task_id) : null }
+        : { title: form.title, date: form.date, start_time: form.start_time, end_time: form.end_time, task_id: form.task_id ? Number(form.task_id) : null, kind: form.task_id ? null : form.kind || null }
     try {
       const saved = await save(type, item, body)
       if (type === 'notes' && convert) convertNote(saved)
@@ -102,7 +104,8 @@ function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
     {type === 'notes' && <label>本文<textarea required maxLength="10000" rows="5" value={form.body} onChange={e => set('body', e.target.value)}/></label>}
     {type === 'communities' && <label>説明<textarea maxLength="500" value={form.description} onChange={e => set('description', e.target.value)}/></label>}
     {type === 'events' && <>
-      {!item?.id && !item?.task_id && <button type="button" className="secondary" onClick={() => set('title', '移動')}><Icon name="train" size={18}/>移動時間にする</button>}
+      {!form.task_id && select('kind', '時間の種類', [['', '通常の予定'], ['train', '電車移動'], ['free', '確保する自由時間']])}
+      {!item?.id && !form.task_id && <button type="button" className="secondary" onClick={() => setForm(prev => ({ ...prev, kind: 'train', title: prev.title || '移動' }))}><Icon name="train" size={18}/>移動時間にする</button>}
       {input('date', '日付', { type: 'date', required: true })}
       <div className="form-grid">{input('start_time', '開始', { type: 'time', required: true })}{input('end_time', '終了', { type: 'time', required: true })}</div>
       {select('task_id', '関連タスク', [['', 'なし'], ...data.tasks.map(t => [t.id, t.title])])}
@@ -163,7 +166,7 @@ function Suggestions({ note, close, refresh }) {
   </Modal>
 }
 
-function Calendar({ tasks, edit, revision, onEvent, currentDate, now }) {
+function Calendar({ tasks, edit, revision, onEvent, currentDate, now, openGoogle }) {
   const [date, setDate] = useState(currentDate)
   const [month, setMonth] = useState(currentDate.slice(0, 7))
   const monthly = useSchedule('/calendar/month?month=' + month, revision)
@@ -177,6 +180,8 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate, now }) {
   const offset = (new Date(month + '-01T00:00:00Z').getUTCDay() + 6) % 7
   return <>
     <header className="screen-heading calendar-heading"><button className="icon-button" onClick={() => move(-1)} aria-label="前月"><Icon name="back"/></button><h1>{month.replace('-', '年')}月</h1><button className="icon-button" onClick={() => move(1)} aria-label="翌月"><Icon name="arrow"/></button></header>
+    {openGoogle && <div className="calendar-tools"><button className="text-button" onClick={openGoogle}><Icon name="calendar" size={17}/>Google カレンダー連携</button></div>}
+    {monthly.google?.stale && <p className="muted">Google の予定は最終同期時点の内容です。</p>}
     {monthly.error && <p role="alert" className="error">{monthly.error}</p>}
     {!monthly.data && !monthly.error && <p role="status">読み込み中…</p>}
     {monthly.data && <div className="calendar-grid">
@@ -187,8 +192,8 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate, now }) {
         const task = preview && taskFor(preview)
         return <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
           <span className="date-number">{Number(d.date.slice(-2))}</span>
-          {preview && <span className={`calendar-chip community-title urgency-${urgency(task?.due_at, now)}`}>
-            <CommunityDot community={task?.community}/><span>{shortTitle(task?.title || preview.title, 5)}</span>
+          {preview && <span className={`calendar-chip community-title urgency-${urgency(task?.due_at, now)} ${preview.source === 'google' ? 'external-event' : ''}`}>
+            <CommunityDot community={task?.community}/><span>{preview.source === 'google' ? 'G · ' : ''}{shortTitle(task?.title || preview.title, 5)}</span>
           </span>}
           {d.events.length > 1 && <small>+{d.events.length - 1}件</small>}
         </button>
@@ -199,8 +204,8 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate, now }) {
       {!daily.data && !daily.error && <p role="status">読み込み中…</p>}
       {daily.data?.events.map(event => {
         const task = taskFor(event)
-        return <button className={`day-event urgency-${urgency(task?.due_at, now)}`} key={event.id} onClick={() => onEvent(event, daily.data.events)}>
-          <strong className="community-title"><CommunityDot community={task?.community}/><span>{task?.title || event.title}</span></strong><EventTime event={event}/>
+        return <button className={`day-event urgency-${urgency(task?.due_at, now)} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`} key={event.id} onClick={() => onEvent(event, daily.data.events)}>
+          <strong className="community-title"><CommunityDot community={task?.community}/><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong><EventTime event={event}/>
         </button>
       })}
       {daily.data?.events.length === 0 && <p className="empty">実行予定はありません。</p>}
@@ -258,6 +263,8 @@ function Workspace({ user, mode, changeMode, logout }) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync) }
   }, [])
   const [revision, setRevision] = useState(0)
+  const refreshCalendar = useCallback(() => setRevision(revision => revision + 1), [])
+  const google = useGoogleCalendar(mode, page, refreshCalendar)
   const date = dateToday(now)
   const todaySchedule = useSchedule('/calendar/day?date=' + date, revision)
   const close = useCallback(() => setModal(null), [])
@@ -346,7 +353,11 @@ function Workspace({ user, mode, changeMode, logout }) {
     const current = slots.find(e => e.start_time <= time && time < e.end_time) || slots.find(e => e.start_time >= time) || slots.at(-1)
     setModal({ type: 'execution', task, item: event || current })
   }
-  function schedule(task) {
+  function schedule(task, initialEvent) {
+    if (mode === 'api') {
+      setModal({ type: 'schedule', task, item: initialEvent })
+      return
+    }
     const start = minutesAt(nowInJapan(now).slice(11, 16))
     edit('events', { title: task.title, date, start_time: clockAt(Math.min(start, 1438)),
       end_time: clockAt(Math.min(start + (task.estimated_minutes || 30), 1439)), task_id: task.id })
@@ -391,7 +402,8 @@ function Workspace({ user, mode, changeMode, logout }) {
           {(!loading || visible.length > 0) && <TaskCards tasks={visible} layout={taskLayout} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)} emptyAction={addTask} completed={completed}/>}
           <button className="text-button completed-switch" onClick={() => showCompleted(!completed)}>{completed ? '未完了を見る' : '完了済みを見る'}</button>
         </>}
-        {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent} now={now}/>}
+        {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent} now={now}
+          openGoogle={mode === 'api' ? () => setModal({ type: 'google' }) : null}/>}
         {(page === 'memo' || page === 'community') && (() => {
           const type = page === 'memo' ? 'notes' : 'communities'
           const label = page === 'memo' ? 'メモ' : 'コミュニティ'
@@ -437,12 +449,14 @@ function Workspace({ user, mode, changeMode, logout }) {
     {modal && ['notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={close} save={save} remove={remove} convertNote={convertNote}/>}
     {modal?.type === 'tasks' && <div className="screen-overlay"><TaskEditor task={modal.item?.id ? modal.item : undefined} initialCommunity={modal.item?.community?.id} draftNote={modal.draftNote} data={data} user={user} close={close} save={save} remove={remove} toggle={toggle} schedule={schedule} execute={execute}/></div>}
     {modal?.type === 'event-detail' && <Modal title={modal.task?.title || modal.item.title} close={close}>
-      <EventTime event={modal.item}/><div className="task-actions">
+      <EventTime event={modal.item}/>{modal.item.source === 'google' && <p className="muted">Google カレンダー（読み取り専用） · {modal.item.busy ? '予定あり' : '空き時間として扱う'}</p>}<div className="task-actions">
         {modal.task && !modal.task.is_completed && <button className="primary" onClick={() => execute(modal.task, modal.item, modal.events)}>タスクを始める</button>}
         {modal.task && <button className="secondary" onClick={() => edit('tasks', modal.task)}>タスク詳細</button>}
-        <button className="secondary" onClick={() => edit('events', modal.item)}>予定を編集</button>
+        {modal.item.source !== 'google' && <button className="secondary" onClick={() => modal.task && mode === 'api' ? schedule(modal.task, modal.item) : edit('events', modal.item)}>予定を編集</button>}
       </div>
     </Modal>}
+    {modal?.type === 'google' && <Modal title="Google カレンダー連携" close={close}><GoogleSettings google={google}/></Modal>}
+    {modal?.type === 'schedule' && <Modal title="実行時間を決める" close={close}><ScheduleEditor task={modal.task} initialEvent={modal.item} close={close} onSaved={refresh}/></Modal>}
     {modal?.type === 'execution' && <div className="screen-overlay execution-overlay"><Execution task={modal.task} event={modal.item} todayEvents={todaySchedule.data?.events || []} close={close} complete={task => setCompleted(task, true)}/></div>}
     {modal?.type === 'suggestions' && <Suggestions note={modal.item} close={() => setModal(null)} refresh={refresh}/>}
     {modal?.type === 'detail' && <CommunityDetail item={modal.item} user={user} close={() => setModal(null)} edit={edit} refresh={refresh}/>}
