@@ -8,6 +8,7 @@ use App\Http\Requests\TaskRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\Scheduling;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -29,7 +30,8 @@ class TaskController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $query = Task::visibleTo($request->user())->with(TaskResource::RELATIONS);
+        $query = Task::visibleTo($request->user())->with(TaskResource::RELATIONS)
+            ->withExists(['events as scheduled_for_user' => fn ($query) => $query->where('events.user_id', $request->user()->id)]);
 
         match ($filter['status'] ?? 'open') {
             'open' => $query->whereNull('completed_at'),
@@ -64,10 +66,24 @@ class TaskController extends Controller
         return $this->paginated($request, $query, TaskResource::class);
     }
 
-    public function store(TaskRequest $request): JsonResponse
+    public function store(TaskRequest $request, Scheduling $scheduling): JsonResponse
     {
         [$data, $completed] = $request->taskData();
-        $task = $this->create($request->user(), $data, $completed);
+        $user = $request->user();
+        $key = $request->validated('client_request_id');
+        $start = $request->validated('start_at');
+        $task = DB::transaction(function () use ($user, $data, $completed, $key, $start, $scheduling) {
+            Scheduling::lock($user);
+            if ($key && ($existing = $user->tasks()->where('client_request_id', $key)->first())) {
+                return $existing;
+            }
+            $task = $this->create($user, $data, $completed, $key);
+            if ($start) {
+                $scheduling->place($user, $task, $start);
+            }
+
+            return $task;
+        });
 
         return response()->json(['data' => new TaskResource($task)], 201);
     }
@@ -111,11 +127,12 @@ class TaskController extends Controller
         return response()->noContent();
     }
 
-    private function create(User $user, array $data, ?bool $completed): Task
+    private function create(User $user, array $data, ?bool $completed, ?string $key = null): Task
     {
         $task = new Task($data);
         $task->user()->associate($user);
         $task->setCompleted($completed ?? false);
+        $task->client_request_id = $key;
         $task->save();
 
         // DBが計算する priority と既定値を読み直す

@@ -17,6 +17,7 @@ class EventRequest extends ApiRequest
             'start_time' => [$presence, 'required', 'date_format:H:i'],
             'end_time' => [$presence, 'required', 'date_format:H:i'],
             'task_id' => ['nullable', 'integer'],
+            'kind' => ['nullable', 'in:normal,train,free'],
         ];
     }
 

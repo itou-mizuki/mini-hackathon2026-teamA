@@ -9,7 +9,12 @@ class TaskRequest extends ApiRequest
 {
     public function rules(): array
     {
-        return $this->taskRules($this->requiredOnCreate(), $this->route('task'));
+        $rules = $this->taskRules($this->requiredOnCreate(), $this->route('task'));
+
+        return $this->isMethod('POST') ? $rules + [
+            'start_at' => ['nullable', self::DATETIME],
+            'client_request_id' => ['nullable', 'uuid'],
+        ] : $rules;
     }
 
     protected function taskRules(string $titlePresence, ?Task $task = null): array
@@ -25,6 +30,8 @@ class TaskRequest extends ApiRequest
             'estimated_minutes' => ['nullable', 'integer', 'between:1,1440'],
             'urgency' => ['sometimes', 'required', 'integer', 'between:1,5'],
             'importance' => ['sometimes', 'required', 'integer', 'between:1,5'],
+            'intent' => ['nullable', 'in:want,must'],
+            'on_train' => ['sometimes', 'boolean'],
             'is_completed' => ['sometimes', 'required', 'boolean'],
             'remind_at' => ['nullable', self::DATETIME],
             'note_id' => ['nullable', 'integer', ...$noteRules],
@@ -47,7 +54,7 @@ class TaskRequest extends ApiRequest
         $completed = array_key_exists('is_completed', $data)
             ? filter_var($data['is_completed'], FILTER_VALIDATE_BOOLEAN)
             : null;
-        unset($data['is_completed']);
+        unset($data['is_completed'], $data['start_at'], $data['client_request_id']);
 
         return [self::toAppTimezone($data, ['due_at', 'remind_at']), $completed];
     }

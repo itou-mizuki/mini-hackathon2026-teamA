@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
 {
@@ -16,7 +17,7 @@ class Task extends Model
 
     protected $fillable = [
         'title', 'description', 'due_at', 'estimated_minutes',
-        'urgency', 'importance', 'remind_at', 'note_id', 'community_id',
+        'urgency', 'importance', 'remind_at', 'note_id', 'community_id', 'intent', 'on_train',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class Task extends Model
             'completed_at' => 'datetime',
             'remind_at' => 'datetime',
             'reminded_at' => 'datetime',
+            'on_train' => 'boolean',
         ];
     }
 
@@ -47,6 +49,11 @@ class Task extends Model
     public function community(): BelongsTo
     {
         return $this->belongsTo(Community::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class);
     }
 
     /** 自分の個人タスクと、参加中のコミュニティのタスク */

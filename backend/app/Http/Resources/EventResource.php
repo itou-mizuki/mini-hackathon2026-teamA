@@ -18,6 +18,8 @@ class EventResource extends JsonResource
             'start_time' => substr($this->start_time, 0, 5),
             'end_time' => substr($this->end_time, 0, 5),
             'task_id' => $this->task_id,
+            'kind' => $this->whenNotNull($this->kind),
+            'managed_slot' => $this->when($this->managed_slot === true, true),
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

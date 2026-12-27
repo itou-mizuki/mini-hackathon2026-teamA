@@ -5,12 +5,15 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
 use App\Http\Controllers\Api\CommunityController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\GoogleCalendarController;
 use App\Http\Controllers\Api\NoteController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TaskController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('health', fn () => response()->json(['data' => ['status' => 'ok']]));
+Route::get('google-calendar/callback', [GoogleCalendarController::class, 'callback'])->middleware('throttle:30,1');
 
 Route::middleware('throttle:auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
@@ -40,6 +43,20 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('calendar/month', [CalendarController::class, 'month']);
     Route::get('calendar/day', [CalendarController::class, 'day']);
+    Route::post('schedule/suggestions', [ScheduleController::class, 'suggest'])->middleware('throttle:30,1');
+    Route::get('tasks/{task}/schedule', [ScheduleController::class, 'show']);
+    Route::put('tasks/{task}/schedule', [ScheduleController::class, 'update']);
+    Route::delete('tasks/{task}/schedule/{event}', [ScheduleController::class, 'destroy']);
+
+    Route::controller(GoogleCalendarController::class)->prefix('google-calendar')->group(function () {
+        Route::get('/', 'show');
+        Route::post('start', 'start')->middleware('throttle:10,1');
+        Route::post('confirm', 'confirm')->middleware('throttle:10,1');
+        Route::get('calendars', 'calendars');
+        Route::put('calendars', 'select');
+        Route::post('sync', 'sync')->middleware('throttle:20,1');
+        Route::delete('/', 'disconnect');
+    });
 
     Route::controller(NoteController::class)->prefix('notes')->group(function () {
         Route::get('/', 'index');

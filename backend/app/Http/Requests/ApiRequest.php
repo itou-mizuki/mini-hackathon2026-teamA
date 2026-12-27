@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 abstract class ApiRequest extends FormRequest
 {
     /** オフセット付きのISO 8601（JavaScriptの toISOString() も含む） */
-    protected const DATETIME = 'date_format:Y-m-d\TH:i:sP,Y-m-d\TH:i:sp,Y-m-d\TH:i:s.vP,Y-m-d\TH:i:s.vp';
+    public const DATETIME = 'date_format:Y-m-d\TH:i:sP,Y-m-d\TH:i:sp,Y-m-d\TH:i:s.vP,Y-m-d\TH:i:s.vp';
 
     /** 登録時は必須、PATCHでは送られたときだけ検証する */
     protected function requiredOnCreate(): string
