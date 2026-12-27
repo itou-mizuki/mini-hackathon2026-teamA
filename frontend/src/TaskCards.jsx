@@ -47,16 +47,14 @@ export function TaskCards({ tasks, layout, now, editingOrder, move, onTask, empt
     {tasks.map((task, index) => {
       const color = communityColor(task.community)
       return <div className={'rank-row' + (index === 0 && !completed ? ' priority-first' : '')} key={task.id}>
-        <span className="rank-number" aria-label={'順位 ' + (index + 1)}>{index + 1}</span>
         <div className={`rank-card urgency-${urgency(task.due_at, now)} ${task.is_completed ? 'event-done' : ''}`}
           style={color ? { '--task-community-color': color } : undefined}>
           <button className="rank-main" onClick={() => onTask(task)} aria-label={task.title}>
             {index === 0 && !completed && <span className="priority-label">今やるべきこと</span>}
-            {layout === 'grid' && <span className="rank-community">{task.community?.name || '個人'}</span>}
             <strong>{shortTitle(task.title)}</strong>
-            {index === 0 && !completed && <span className="priority-risk"><b>やらなかった場合のリスク</b><span>{task.due_at ? (Date.parse(task.due_at) <= now ? '締切を過ぎています。対応が遅れる可能性があります。' : '締切までに作業を終えられない可能性があります。') : '対応を後回しにすると、作業が積み残る可能性があります。'}</span></span>}
+            {index === 0 && !completed && task.due_at && <span className="priority-risk"><b>締切への影響</b><span>{Date.parse(task.due_at) <= now ? '締切を過ぎています。' : '未完了のまま締切を迎える可能性があります。'}</span></span>}
             <span className="rank-meta">
-              <span><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
+              <span className={task.due_at && Date.parse(task.due_at) - now <= 86400000 ? 'deadline-near' : ''}><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
               <span><Icon name="clock" size={15}/>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span>
               {!task.is_completed && typeof task.scheduled_for_user === 'boolean' && <span className="rank-schedule">
                 <Icon name={task.scheduled_for_user ? 'check' : 'calendar'} size={14}/>{task.scheduled_for_user ? '予定済み' : '未配置'}

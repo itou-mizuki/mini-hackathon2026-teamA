@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
 import { CommunityDot } from './CommunityDot'
+import { communityColor } from './communityColor'
 import { canSwitchMode, getMode, setMode, getToken, setToken, request, send, listAll } from './api'
 import { Today, Execution, EventTime, useSchedule } from './commute'
 import { TaskCards, TaskViewMenu } from './TaskCards'
@@ -192,8 +193,8 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate, now, openGoogle
         const task = preview && taskFor(preview)
         return <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
           <span className="date-number">{Number(d.date.slice(-2))}</span>
-          {preview && <span className={`calendar-chip community-title urgency-${urgency(task?.due_at, now)} ${preview.source === 'google' ? 'external-event' : ''}`}>
-            <CommunityDot community={task?.community}/><span>{preview.source === 'google' ? 'G · ' : ''}{shortTitle(task?.title || preview.title, 5)}</span>
+          {preview && <span className={`calendar-chip community-title urgency-${urgency(task?.due_at, now)} ${preview.source === 'google' ? 'external-event' : ''}`} style={{ '--task-community-color': communityColor(task?.community) || 'transparent' }}>
+            <span>{preview.source === 'google' ? 'G · ' : ''}{shortTitle(task?.title || preview.title, 5)}</span>
           </span>}
           {d.events.length > 1 && <small>+{d.events.length - 1}件</small>}
         </button>
@@ -204,8 +205,8 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate, now, openGoogle
       {!daily.data && !daily.error && <p role="status">読み込み中…</p>}
       {daily.data?.events.map(event => {
         const task = taskFor(event)
-        return <button className={`day-event urgency-${urgency(task?.due_at, now)} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`} key={event.id} onClick={() => onEvent(event, daily.data.events)}>
-          <strong className="community-title"><CommunityDot community={task?.community}/><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong><EventTime event={event}/>
+        return <button className={`day-event urgency-${urgency(task?.due_at, now)} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`} style={{ '--task-community-color': communityColor(task?.community) || 'transparent' }} key={event.id} onClick={() => onEvent(event, daily.data.events)}>
+          <strong className="community-title"><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong><EventTime event={event}/>
         </button>
       })}
       {daily.data?.events.length === 0 && <p className="empty">実行予定はありません。</p>}
@@ -394,8 +395,8 @@ function Workspace({ user, mode, changeMode, logout }) {
           <div className="community-tabs task-community-tabs" aria-label="コミュニティ">
             <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>すべて</button>
             <button aria-pressed={filter === 'personal'} onClick={() => setFilter('personal')}>個人</button>
-            {data.communities.map(community => <button key={community.id} aria-pressed={filter === String(community.id)} onClick={() => setFilter(String(community.id))}>
-              <CommunityDot community={community}/>{community.name}
+            {data.communities.map(community => <button key={community.id} style={{ '--task-community-color': communityColor(community) }} aria-pressed={filter === String(community.id)} onClick={() => setFilter(String(community.id))}>
+              {community.name}
             </button>)}
           </div>
           {ordering && <button className="text-button" onClick={() => storeOrder([])}>自動順位に戻す</button>}

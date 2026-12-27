@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
-import { CommunityDot } from './CommunityDot'
+import { communityColor } from './communityColor'
 import { request } from './api'
 import { activeCommute, clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, urgency } from './schedule'
 
@@ -76,8 +76,8 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
               width: `calc(${100 / lanes}% - ${inset})` }}
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
             <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''} ${event.source === 'google' ? 'external-event' : !task ? 'local-event' : ''}`}
-              style={{ top: (from - targetStart) * scale, height: (until - from) * scale }}>
-              <strong className="community-title"><CommunityDot community={task?.community}/><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
+              style={{ top: (from - targetStart) * scale, height: (until - from) * scale, '--task-community-color': communityColor(task?.community) || 'transparent' }}>
+              <strong className="community-title"><span>{event.source === 'google' ? 'G · ' : ''}{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
             </span>
           </button>
         })}
