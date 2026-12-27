@@ -123,16 +123,17 @@ function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
   </form></Modal>
 }
 
-function Suggestions({ note, close, refresh }) {
+function Suggestions({ note, communities, close, refresh, schedule }) {
   const [text, setText] = useState(note?.body || '')
   const [ideas, setIdeas] = useState(null)
+  const [saved, setSaved] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function generate(e) {
     e.preventDefault(); setBusy(true); setError('')
     try {
       const { data } = await send('/ai/task-suggestions', 'POST', note ? { note_id: Number(note.id) } : { text })
-      setIdeas(data.suggestions.map(s => ({ ...s, selected: true, due: localInput(s.due_at) })))
+      setIdeas(data.suggestions.map(s => ({ ...s, selected: true, due: localInput(s.due_at), community: '', requestId: crypto.randomUUID() })))
     } catch (err) { setError(err.status === 503 ? 'AIを利用できません。タスク画面から手入力できます。' : errorText(err)) } finally { setBusy(false) }
   }
   const update = (i, key, value) => setIdeas(prev => prev.map((s, index) => index === i ? { ...s, [key]: value } : s))
@@ -141,15 +142,19 @@ function Suggestions({ note, close, refresh }) {
     const tasks = ideas.filter(s => s.selected).map(s => ({
       title: s.title, description: s.description || null, due_at: timestamp(s.due),
       estimated_minutes: s.estimated_minutes ? Number(s.estimated_minutes) : null,
+      client_request_id: s.requestId, community_id: Number(s.community) || null,
       urgency: urgency(timestamp(s.due)), importance: Number(s.importance), ...(note ? { note_id: Number(note.id) } : {}),
     }))
-    try { await send('/tasks/bulk', 'POST', { tasks }); await refresh(); close() }
+    try { const { data } = await send('/tasks/bulk', 'POST', { tasks }); setSaved(data); await refresh() }
     catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
   return <Modal title="タスク分解" close={close}>
     {getMode() === 'mock' && <p className="mock-notice">AI未接続です。固定のサンプルを表示します。</p>}
     {getMode() === 'api' && <p className="muted">内容は設定されたAIサービスに送信される場合があります。</p>}
-    {!ideas ? <form onSubmit={generate}>
+    {saved ? <section><p role="status">タスクを登録しました。実行時間を決めるタスクを選べます。</p>
+      {saved.map(task => <button type="button" className="notice" key={task.id} onClick={() => schedule(task)}>{task.title} の実行時間を決める</button>)}
+      <button type="button" className="secondary" onClick={close}>閉じる</button>
+    </section> : !ideas ? <form onSubmit={generate}>
       <label>分解する内容<textarea required maxLength="10000" value={text} readOnly={!!note} onChange={e => setText(e.target.value)}/></label>
       <button className="primary" disabled={busy}>{busy ? '案を取得中…' : '分解案を取得'}</button>
     </form> : <form onSubmit={register}>
@@ -159,6 +164,9 @@ function Suggestions({ note, close, refresh }) {
         <label className="inline-label"><input type="checkbox" checked={s.selected} onChange={e => update(i, 'selected', e.target.checked)}/> 案 {i + 1} を登録</label>
         <label>タイトル<input required={s.selected} maxLength="100" value={s.title} onChange={e => update(i, 'title', e.target.value)}/></label>
         <label>説明<input value={s.description || ''} maxLength="2000" onChange={e => update(i, 'description', e.target.value)}/></label>
+        <label>コミュニティ<select value={s.community} onChange={e => update(i, 'community', e.target.value)}><option value="">個人</option>
+          {communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select></label>
         <div className="form-grid">{['importance'].map(key => <label key={key}>重要度<select value={s[key]} onChange={e => update(i, key, e.target.value)}>{[1,2,3,4,5].map(v => <option key={v}>{v}</option>)}</select></label>)}</div>
         <label>期限<input type="datetime-local" value={s.due} onChange={e => update(i, 'due', e.target.value)}/></label>
         <label>見積時間（分）<input type="number" min="1" max="1440" value={s.estimated_minutes || ''} onChange={e => update(i, 'estimated_minutes', e.target.value)}/></label>
@@ -462,7 +470,7 @@ function Workspace({ user, mode, changeMode, logout }) {
     {modal?.type === 'google' && <Modal title="Google カレンダー連携" close={close}><GoogleSettings google={google}/></Modal>}
     {modal?.type === 'schedule' && <Modal title="実行時間を決める" close={close}><ScheduleEditor task={modal.task} initialEvent={modal.item} close={close} onSaved={refresh}/></Modal>}
     {modal?.type === 'execution' && <div className="screen-overlay execution-overlay"><Execution task={modal.task} event={modal.item} todayEvents={todaySchedule.data?.events || []} close={close} complete={task => setCompleted(task, true)}/></div>}
-    {modal?.type === 'suggestions' && <Suggestions note={modal.item} close={() => setModal(null)} refresh={refresh}/>}
+    {modal?.type === 'suggestions' && <Suggestions note={modal.item} communities={data.communities} close={close} refresh={refresh} schedule={schedule}/>}
     {modal?.type === 'detail' && <CommunityDetail item={modal.item} user={user} close={() => setModal(null)} edit={edit} refresh={refresh}/>}
   </div>
 }

@@ -19,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(TaskSuggester::class, fn () => match (config('ai.driver')) {
-            'mock' => new MockTaskSuggester,
+            'mock' => $this->app->environment('testing') ? new MockTaskSuggester : new DisabledTaskSuggester,
             'openai' => new OpenAiTaskSuggester(
                 config('ai.base_url'), config('ai.api_key'), config('ai.model'), config('ai.timeout'),
             ),

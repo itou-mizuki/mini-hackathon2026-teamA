@@ -90,10 +90,19 @@ class TaskController extends Controller
 
     public function bulk(BulkTaskRequest $request): JsonResponse
     {
-        $tasks = DB::transaction(fn () => array_map(
-            fn (array $item) => $this->create($request->user(), ...$item),
-            $request->tasksData(),
-        ));
+        $user = $request->user();
+        $tasks = DB::transaction(function () use ($user, $request) {
+            Scheduling::lock($user);
+
+            return array_map(function (array $item) use ($user) {
+                $key = $item[2];
+                if ($key && ($existing = $user->tasks()->where('client_request_id', $key)->first())) {
+                    return $existing;
+                }
+
+                return $this->create($user, ...$item);
+            }, $request->tasksData());
+        });
 
         return response()->json(['data' => TaskResource::collection($tasks)], 201);
     }

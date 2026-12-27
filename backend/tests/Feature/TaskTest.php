@@ -11,6 +11,21 @@ use Tests\TestCase;
 
 class TaskTest extends TestCase
 {
+    public function test_bulk_retries_return_existing_tasks_without_duplicates(): void
+    {
+        $this->login();
+        $payload = ['tasks' => [
+            ['title' => '資料を確認する', 'client_request_id' => (string) \Illuminate\Support\Str::uuid()],
+            ['title' => '構成を書く', 'client_request_id' => (string) \Illuminate\Support\Str::uuid()],
+        ]];
+        $first = $this->postJson('/api/tasks/bulk', $payload)->assertCreated()->json('data');
+        $retry = $this->postJson('/api/tasks/bulk', $payload)->assertCreated()->json('data');
+        $this->assertSame(array_column($first, 'id'), array_column($retry, 'id'));
+        $this->assertDatabaseCount('tasks', 2);
+        $payload['tasks'][1]['client_request_id'] = $payload['tasks'][0]['client_request_id'];
+        $this->postJson('/api/tasks/bulk', $payload)->assertUnprocessable();
+    }
+
     public function test_create_returns_documented_shape(): void
     {
         $user = $this->login();
