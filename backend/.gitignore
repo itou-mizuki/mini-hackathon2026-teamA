@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+/vendor
+/auth.json
+/storage/*.key
+/public/storage
+*.log
+.phpunit.result.cache
+/.phpunit.cache
+/.idea
+/.vscode
+
+# このPCだけで使う作業用ファイル
+/local/
