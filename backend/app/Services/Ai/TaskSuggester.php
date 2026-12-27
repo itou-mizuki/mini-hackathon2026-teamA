@@ -11,5 +11,5 @@ interface TaskSuggester
      *
      * @throws AiUnavailableException
      */
-    public function suggest(string $text): array;
+    public function suggest(string $text, ?string $imageDataUrl = null): array;
 }

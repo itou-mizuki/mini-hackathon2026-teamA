@@ -15,17 +15,20 @@ class AiController extends Controller
     {
         $data = $request->validate([
             'note_id' => [
-                'nullable', 'required_without:text', 'prohibits:text', 'integer',
+                'nullable', 'required_without_all:text,image', 'prohibits:text,image', 'integer',
                 Rule::exists('notes', 'id')->where('user_id', $request->user()->id),
             ],
-            'text' => ['nullable', 'required_without:note_id', 'string', 'max:10000'],
+            'text' => ['nullable', 'required_without_all:note_id,image', 'string', 'max:10000'],
+            'image' => ['nullable', 'required_without_all:note_id,text', 'prohibits:note_id', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $text = $data['text'] ?? $request->user()->notes()->findOrFail($data['note_id'])->body;
+        $text = $data['text'] ?? (isset($data['note_id']) ? $request->user()->notes()->findOrFail($data['note_id'])->body : '');
+        $image = $request->file('image');
+        $imageDataUrl = $image ? 'data:'.$image->getMimeType().';base64,'.base64_encode(file_get_contents($image->getRealPath())) : null;
 
         return response()->json(['data' => [
             'note_id' => isset($data['note_id']) ? (int) $data['note_id'] : null,
-            'suggestions' => $suggester->suggest($text),
+            'suggestions' => $suggester->suggest($text, $imageDataUrl),
         ]]);
     }
 }

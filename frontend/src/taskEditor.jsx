@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { getMode, send } from './api'
+import { imageUploadError, screenshotPayload, screenshotTypes } from './screenshot'
 import { Icon } from './icons'
 import { CommunityDot } from './CommunityDot'
 import { TimeChoices } from './Planner'
@@ -33,6 +34,7 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
   const selectedCommunity = data.communities.find(community => String(community.id) === String(form.community))
     || (String(newCommunity?.id) === String(form.community) ? newCommunity : null)
   const [busy, setBusy] = useState(false)
+  const running = useRef(false)
   const [error, setError] = useState('')
   const canMove = !task?.created_by || task.created_by.id === user.id
   useEffect(() => {
@@ -47,16 +49,30 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
   }
   const bind = key => ({ value: form[key], onChange: event => update(key, event.target.value) })
   async function run(operation) {
+    if (running.current) return
+    running.current = true
     setError(''); setBusy(true)
     try { await operation() }
     catch (e) { setError([e.message, ...Object.values(e.errors || {}).flat()].join(' ')) }
-    finally { setBusy(false) }
+    finally { running.current = false; setBusy(false) }
   }
   async function generate() {
     await run(async () => {
-      const { data: result } = await send('/ai/task-suggestions', 'POST', note && source === 'note' ? { note_id: Number(note) } : { text: text.trim() })
+      const payload = source === 'image' ? screenshotPayload(image, text)
+        : note && source === 'note' ? { note_id: Number(note) } : { text: text.trim() }
+      const { data: result } = await send('/ai/task-suggestions', 'POST', payload)
       setIdeas(result.suggestions)
     })
+  }
+  function changeSource(next) {
+    setSource(source === next ? '' : next)
+    setIdeas(null); setError(''); setImage(null); setText(''); setNote('')
+  }
+  function selectImage(event) {
+    const file = event.target.files[0] || null
+    const problem = imageUploadError(file)
+    setError(problem); setIdeas(null); setImage(problem ? null : file)
+    if (problem) event.target.value = ''
   }
   function adopt(idea) {
     const proposed = idea.due_at ? nowInJapan(Date.parse(idea.due_at)) : ''
@@ -90,19 +106,19 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
     <div className="editor-scroll">
     {draftNote && <p className="linked-note"><Icon name="memo" size={16}/>メモから作成</p>}
     {!task && !draftNote && <div className="source-buttons">
-      <button onClick={() => { setSource(source === 'image' ? '' : 'image'); setIdeas(null) }}><Icon name="camera"/>スクショから</button>
-      <button onClick={() => { setSource(source === 'note' ? '' : 'note'); setIdeas(null) }}><Icon name="memo"/>メモから</button>
+      <button disabled={busy} onClick={() => changeSource('image')}><Icon name="camera"/>スクショから</button>
+      <button disabled={busy} onClick={() => changeSource('note')}><Icon name="memo"/>メモから</button>
     </div>}
     {source && <section className="source-panel">
       {source === 'image' ? <>
-        <label>スクリーンショット<input type="file" accept="image/*" onChange={e => setImage(e.target.files[0] || null)}/></label>
+        <label>スクリーンショット<input type="file" accept={screenshotTypes.join(',')} disabled={busy} onChange={selectImage}/></label>
         {preview && <img src={preview} alt="選択したスクリーンショット"/>}
-        <p className="muted">画像の文字を端末のテキスト認識などでコピーして貼り付けてください。</p>
-      </> : <label>保存済みメモ<select value={note} onChange={e => { setNote(e.target.value); setIdeas(null) }}><option value="">文章を入力</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>}
-      {(source === 'image' || !note) && <label>分解する文章<textarea maxLength={10000} value={text} onChange={e => { setText(e.target.value); setIdeas(null) }}/></label>}
-      {getMode() === 'mock' && <p className="muted">AI未接続です。固定のサンプルを表示します。</p>}
-      {getMode() === 'api' && <p className="muted">設定によって、文章が外部のAIサービスに送信される場合があります。</p>}
-      <button className="secondary" disabled={busy || (!(source === 'note' && note) && !text.trim())} onClick={generate}>{busy ? '取得中…' : '分解案を取得'}</button>
+        <p className="muted">JPEG・PNG・WebP、5MBまで。</p>
+      </> : <label>保存済みメモ<select disabled={busy} value={note} onChange={e => { setNote(e.target.value); setIdeas(null) }}><option value="">文章を入力</option>{data.notes.map(n => <option key={n.id} value={n.id}>{n.title || n.body.slice(0, 24)}</option>)}</select></label>}
+      {(source === 'image' || !note) && <label>{source === 'image' ? '補足情報（任意）' : '分解する文章'}<textarea disabled={busy} maxLength={10000} value={text} onChange={e => { setText(e.target.value); setIdeas(null) }}/></label>}
+      {getMode() === 'mock' && <p className="muted">AI未接続です。画像は解析せず、デモ用の固定候補を表示します。</p>}
+      {getMode() === 'api' && <p className="muted">設定によって、入力内容や画像が外部のAIサービスに送信される場合があります。</p>}
+      <button className="secondary" disabled={busy || (source === 'image' ? !image : !note && !text.trim())} onClick={generate}>{busy ? '取得中…' : '分解案を取得'}</button>
       {ideas && (ideas.length ? ideas.map((idea, i) => <button key={i} className="notice" onClick={() => adopt(idea)}>{idea.title} <Icon name="arrow" size={16}/></button>) : <p>分解案はありません。</p>)}
     </section>}
     <form id={formId} className="editor-form" onSubmit={submit}>

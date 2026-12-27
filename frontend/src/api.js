@@ -20,11 +20,12 @@ export class ApiError extends Error {
 export async function request(path, { method = 'GET', body } = {}) {
   if (getMode() === 'mock') return mockRequest(path, { method, body })
   const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const multipart = body instanceof FormData
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (getToken() && !['/login', '/register', '/health'].includes(path)) headers.Authorization = `Bearer ${getToken()}`
   let response
   try {
-    response = await fetch(base + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
+    response = await fetch(base + path, { method, headers, ...(body !== undefined ? { body: multipart ? body : JSON.stringify(body) } : {}) })
   } catch {
     throw new ApiError(0, '通信できません。接続先とバックエンドの稼働状態を確認してください。')
   }
