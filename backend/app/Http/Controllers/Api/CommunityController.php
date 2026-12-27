@@ -98,6 +98,7 @@ class CommunityController extends Controller
         return $request->validate([
             'name' => [$presence, 'required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:500'],
+            'color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
     }
 

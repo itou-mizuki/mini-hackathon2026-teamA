@@ -14,7 +14,7 @@ class Community extends Model
     /** @use HasFactory<CommunityFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'description'];
+    protected $fillable = ['name', 'description', 'color'];
 
     protected static function booted(): void
     {

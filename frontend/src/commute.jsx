@@ -136,6 +136,7 @@ export function Execution({ task, event, todayEvents, close, complete }) {
     {ride && <TrainScenery/>}
     <header className="screen-heading"><button className="back-button" onClick={close} aria-label="戻る"><Icon name="back"/></button><h1>タスクを終わらせる</h1></header>
     <h2>{task.title}</h2>
+    {task.community && <p className="execution-community" style={{ '--task-community-color': communityColor(task.community) }}>{task.community.name}</p>}
     {event ? <EventTime event={event}/> : <p>実行予定なし{total > 0 ? '（' + total / 60 + '分）' : ''}</p>}
     <div className={`timer ${left <= 60 && total > 0 ? 'timer-final' : ''} ${status === 'done' ? 'celebrate' : ''}`} style={{ '--remaining': (total ? left / total : 0) * 100 + '%' }}>
       <div className="timer-face">{status === 'done' ? <div className="completion" role="status"><Icon name="tasks" size={45}/><span>タスク達成！</span></div> : <><span>残り</span><strong>{total ? label : '—'}</strong></>}</div>

@@ -121,7 +121,7 @@ class TaskTest extends TestCase
         $this->getJson('/api/tasks/99999999999999999999')->assertNotFound();
     }
 
-    public function test_community_members_share_tasks(): void
+    public function test_community_tasks_are_private_to_their_author(): void
     {
         [$owner, $author, $member] = User::factory(3)->create();
         $community = Community::factory()->withMembers($owner, $author, $member)->create();
@@ -130,15 +130,16 @@ class TaskTest extends TestCase
         $task = Task::factory()->for($author)->create(['community_id' => $community->id, 'note_id' => $note->id]);
 
         $this->login($member);
-        $this->getJson("/api/tasks/$task->id")->assertOk()->assertJsonPath('data.community', ['id' => $community->id, 'name' => $community->name]);
-        $this->patchJson("/api/tasks/$task->id", ['title' => '更新', 'note_id' => $note->id, 'community_id' => $community->id])->assertOk();
-        // 作成者以外は、所属を変えて他のメンバーから隠せない
-        $this->patchJson("/api/tasks/$task->id", ['community_id' => null])->assertForbidden();
-        $this->patchJson("/api/tasks/$task->id", ['community_id' => $other->id])->assertForbidden();
-        $this->deleteJson("/api/tasks/$task->id")->assertForbidden();
+        $this->getJson("/api/tasks/$task->id")->assertNotFound();
+        $this->getJson('/api/tasks?status=all')->assertJsonCount(0, 'data');
+        $this->patchJson("/api/tasks/$task->id", ['title' => '更新'])->assertNotFound();
+        $this->deleteJson("/api/tasks/$task->id")->assertNotFound();
 
         $this->login($owner);
-        $this->deleteJson("/api/tasks/$task->id")->assertNoContent();
+        $this->deleteJson("/api/tasks/$task->id")->assertNotFound();
+        $this->login($author);
+        $this->getJson("/api/tasks/$task->id")->assertOk()->assertJsonPath('data.community.id', $community->id);
+        $this->patchJson("/api/tasks/$task->id", ['title' => '更新', 'note_id' => $note->id])->assertOk();
     }
 
     public function test_delete_keeps_linked_events(): void

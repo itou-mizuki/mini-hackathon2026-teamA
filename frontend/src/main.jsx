@@ -75,7 +75,7 @@ function Auth({ mode, change, onAuth }) {
 
 function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
   const [form, setForm] = useState(() => type === 'events' ? { title: item?.title || '', date: item?.date || today(), start_time: item?.start_time || '09:00', end_time: item?.end_time || '10:00', task_id: item?.task_id || '', kind: item?.kind || '' }
-    : { title: item?.title || '', name: item?.name || '', body: item?.body || '', description: item?.description || '' })
+    : { title: item?.title || '', name: item?.name || '', body: item?.body || '', description: item?.description || '', color: item?.color || (type === 'communities' && item ? communityColor(item) : '#287BB5') })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }))
@@ -87,7 +87,7 @@ function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
     const convert = e.nativeEvent.submitter?.value === 'convert'
     setBusy(true); setError('')
     const body = type === 'notes' ? { title: form.title || null, body: form.body }
-      : type === 'communities' ? { name: form.name, description: form.description || null }
+      : type === 'communities' ? { name: form.name, description: form.description || null, color: form.color }
         : { title: form.title, date: form.date, start_time: form.start_time, end_time: form.end_time, task_id: form.task_id ? Number(form.task_id) : null, kind: form.task_id ? null : form.kind || null }
     try {
       const saved = await save(type, item, body)
@@ -103,7 +103,10 @@ function EntityEditor({ type, item, data, close, save, remove, convertNote }) {
   return <Modal title={label + (item?.id ? 'を編集' : 'を追加')} close={close}><form onSubmit={submit}>
     {type === 'communities' ? input('name', '名前', { required: true, maxLength: 50 }) : input('title', 'タイトル', { required: type !== 'notes', maxLength: 100 })}
     {type === 'notes' && <label>本文<textarea required maxLength="10000" rows="5" value={form.body} onChange={e => set('body', e.target.value)}/></label>}
-    {type === 'communities' && <label>説明<textarea maxLength="500" value={form.description} onChange={e => set('description', e.target.value)}/></label>}
+    {type === 'communities' && <>
+      <label>識別カラー<input type="color" value={form.color} onChange={e => set('color', e.target.value)}/></label>
+      <label>説明<textarea maxLength="500" value={form.description} onChange={e => set('description', e.target.value)}/></label>
+    </>}
     {type === 'events' && <>
       {!form.task_id && select('kind', '時間の種類', [['', '通常の予定'], ['train', '電車移動'], ['free', '確保する自由時間']])}
       {!item?.id && !form.task_id && <button type="button" className="secondary" onClick={() => setForm(prev => ({ ...prev, kind: 'train', title: prev.title || '移動' }))}><Icon name="train" size={18}/>移動時間にする</button>}

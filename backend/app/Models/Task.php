@@ -56,12 +56,10 @@ class Task extends Model
         return $this->hasMany(Event::class);
     }
 
-    /** 自分の個人タスクと、参加中のコミュニティのタスク */
+    /** コミュニティに分類したタスクも作成者だけが参照できる */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $query->where(fn (Builder $q) => $q
-            ->where(fn (Builder $p) => $p->whereNull('community_id')->where('user_id', $user->id))
-            ->orWhereIn('community_id', $user->communities()->select('communities.id')));
+        $query->where('user_id', $user->id);
     }
 
     /** 優先度順。同じ場合は締切の早い順、締切なしは最後 */

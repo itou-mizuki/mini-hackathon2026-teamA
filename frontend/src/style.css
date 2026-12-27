@@ -484,6 +484,7 @@ h1 { font-size: 24px; font-weight: 800; }
 .task-overview .ranked-list:not(.ranked-grid) .rank-meta { column-gap: 8px; font-size: 14px; }
 .task-overview .ranked-list:not(.ranked-grid) .rank-main strong { font-size: 17px; }
 .main { min-height: 100dvh; }
+.execution-community { align-self: center; border-left: 4px solid var(--task-community-color); padding-left: 8px; font-size: 13px; color: var(--muted); }
 
 /* Timeline, forms and calendar */
 .timeline { border-left-width: 1px; border-left-color: var(--border); }

@@ -22,6 +22,7 @@ class CommunityResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
+            'color' => $this->color,
             'role' => $role,
             'members_count' => $this->users_count,
             'invite_code' => $role === CommunityRole::Owner->value ? $this->invite_code : null,

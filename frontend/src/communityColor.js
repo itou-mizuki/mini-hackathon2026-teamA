@@ -8,6 +8,7 @@ const palette = ['#C76B62', '#258B96', '#BA6EA2', '#808B37', '#7068B9', '#A66C43
 
 export function communityColor(community) {
   if (!community) return null
+  if (/^#[0-9a-f]{6}$/i.test(community.color || '')) return community.color
   const name = community.name?.normalize('NFKC').trim().toUpperCase() || ''
   if (initial.has(name)) return initial.get(name)
   const key = String(community.id ?? name)

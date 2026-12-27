@@ -50,6 +50,19 @@ class CommunityTest extends TestCase
         $this->getJson("/api/tasks/$task->id")->assertOk()->assertJsonPath('data.community', null);
     }
 
+    public function test_community_color_is_saved_and_returned_with_tasks(): void
+    {
+        $user = $this->login();
+        $community = $this->postJson('/api/communities', ['name' => 'POSSE', 'color' => '#299B77'])
+            ->assertCreated()->assertJsonPath('data.color', '#299B77')->json('data');
+        $this->postJson('/api/tasks', ['title' => '個人の課題', 'community_id' => $community['id']])->assertCreated()
+            ->assertJsonPath('data.community.color', '#299B77');
+        $this->patchJson("/api/communities/{$community['id']}", ['color' => '#9671CA'])
+            ->assertOk()->assertJsonPath('data.color', '#9671CA');
+        $this->getJson('/api/tasks')->assertJsonPath('data.0.community.color', '#9671CA');
+        $this->patchJson("/api/communities/{$community['id']}", ['color' => 'invalid'])->assertUnprocessable();
+    }
+
     public function test_removing_members(): void
     {
         [$owner, $a, $b] = User::factory(3)->create();
