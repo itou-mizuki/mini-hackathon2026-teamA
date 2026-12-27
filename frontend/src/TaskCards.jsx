@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { Icon } from './icons'
 import { communityColor } from './communityColor'
 import { remainingLabel, shortTitle, urgency } from './schedule'
@@ -6,45 +5,19 @@ import { remainingLabel, shortTitle, urgency } from './schedule'
 const layouts = [['list', '一覧表示'], ['grid', 'グリッド表示']]
 
 export function TaskViewMenu({ layout, onChange }) {
-  const menu = useRef(null)
-  const summary = useRef(null)
-  useEffect(() => {
-    const dismiss = event => {
-      if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [])
-  function close() {
-    menu.current.open = false
-    summary.current.focus()
-  }
-  return <details ref={menu} className="task-view-menu" onKeyDown={event => {
-    if (event.key === 'Escape' && menu.current.open) {
-      event.preventDefault()
-      close()
-    }
-  }} onBlur={event => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-  }}>
-    <summary ref={summary} className="icon-button" aria-label={'表示形式を変更（現在：' + layouts.find(([key]) => key === layout)[1] + '）'}>
-      <Icon name={layout}/>
-    </summary>
-    <div className="task-view-options" role="group" aria-label="表示形式">
-      {layouts.map(([key, label]) => <button key={key} aria-pressed={layout === key} onClick={() => { onChange(key); close() }}>
-        <Icon name={key} size={18}/><span>{label}</span>{key === layout && <Icon name="check" size={17}/>}
-      </button>)}
-    </div>
-  </details>
+  return <div className="layout-switch" role="group" aria-label="表示形式">
+    {layouts.map(([key, label]) => <button key={key} className="icon-button" aria-label={label} aria-pressed={layout === key} onClick={() => onChange(key)}>
+      <Icon name={key}/>
+    </button>)}
+  </div>
 }
 
 export function TaskCards({ tasks, layout, now, editingOrder, move, onTask, emptyAction, completed }) {
-  return <div className={layout === 'grid' ? 'ranked-list ranked-grid' : 'ranked-list'}>
-    {!tasks.length && <section className="empty-state">
-      <p>{completed ? '完了したタスクはありません。' : '気になっていることを、まず1つ登録しましょう。'}</p>
-      {!completed && <button className="primary" onClick={emptyAction}>最初のタスクを登録</button>}
-    </section>}
-    {tasks.map((task, index) => {
+  if (!tasks.length) return <section className="empty-state">
+    <p>{completed ? '完了したタスクはありません。' : '気になっていることを、まず1つ登録しましょう。'}</p>
+    {!completed && <button className="primary" onClick={emptyAction}>最初のタスクを登録</button>}
+  </section>
+  function renderTask(task, index) {
       const color = communityColor(task.community)
       return <div className={'rank-row' + (index === 0 && !completed ? ' priority-first' : '')} key={task.id}>
         <div className={`rank-card urgency-${urgency(task.due_at, now)} ${task.is_completed ? 'event-done' : ''}`}
@@ -67,6 +40,15 @@ export function TaskCards({ tasks, layout, now, editingOrder, move, onTask, empt
           </div>}
         </div>
       </div>
-    })}
+  }
+  const hasFeatured = !completed
+  return <div className="task-overview">
+    {hasFeatured && <div className="featured-task">{renderTask(tasks[0], 0)}</div>}
+    {tasks.length > (hasFeatured ? 1 : 0) && <>
+      <h2 className="other-tasks-heading">{completed ? '完了したタスク' : 'その他のタスク'}</h2>
+      <div className={layout === 'grid' ? 'ranked-list ranked-grid' : 'ranked-list'}>
+        {tasks.map((task, index) => hasFeatured && index === 0 ? null : renderTask(task, index))}
+      </div>
+    </>}
   </div>
 }

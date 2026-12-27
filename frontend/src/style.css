@@ -436,3 +436,71 @@ h1 { font-size: 24px; font-weight: 800; }
 .source-buttons button { display: flex; justify-content: center; min-height: 44px; }
 .calendar-grid { border-color: var(--border); }
 .task-editor h1 { font-size: 24px; }
+
+/* Page layout */
+.content { padding-top: 16px; padding-bottom: 12px; }
+.workspace-tools { padding: 0 16px calc(72px + env(safe-area-inset-bottom)); }
+.workspace-tools .utility-menu { width: fit-content; }
+.workspace-tools summary { display: flex; gap: 8px; width: auto; padding: 0 8px; color: var(--muted); font-size: 14px; }
+.workspace-tools .utility-menu > div { top: auto; bottom: 44px; right: auto; left: 0; z-index: 6; }
+.screen-heading { min-height: 48px; margin-bottom: 12px; }
+.layout-switch { display: flex; gap: 2px; }
+.layout-switch .icon-button[aria-pressed=true] { background: var(--light); color: var(--deep); }
+.task-header-actions { gap: 0; }
+.task-community-tabs { margin-bottom: 16px; }
+.mobile-nav { padding-top: 6px; }
+.mobile-nav button { font-size: 13px; min-height: 54px; gap: 3px; }
+.mobile-nav svg { width: 23px; height: 23px; }
+
+/* Featured task followed by the compact task list */
+.task-overview { display: grid; gap: 10px; }
+.featured-task .priority-first .rank-card { min-height: 0; background: var(--priority); }
+.featured-task .priority-first .rank-main {
+  min-height: 0; padding: 18px 16px 16px 21px; gap: 12px;
+}
+.featured-task .priority-first .rank-main strong { font-size: 26px; line-height: 1.3; }
+.featured-task .priority-heading { font-size: 14px; }
+.featured-task .priority-risk { gap: 3px; font-size: 14px; }
+.featured-task .priority-risk b { font-size: 14px; }
+.featured-task .rank-meta { margin-top: 0; padding-top: 12px; }
+.featured-task .rank-meta > span > span { font-size: 30px; }
+.other-tasks-heading { margin: 8px 0 0; font-size: 17px; font-weight: 800; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 2px 8px; padding: 10px 10px 10px 16px;
+  min-height: 60px;
+}
+.task-overview .ranked-list:not(.ranked-grid) .rank-main strong {
+  font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta { gap: 5px; flex-wrap: nowrap; font-size: 13px; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-schedule { grid-column: 1 / -1; font-size: 12px; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta:has(.rank-schedule) { display: contents; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta:has(.rank-schedule) > span:not(.rank-schedule) { grid-row: 1; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta:has(.rank-schedule) > span:nth-child(2) { grid-column: 3; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-main:has(.rank-schedule) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-main:has(.rank-schedule) .rank-schedule { grid-row: 2; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta:has(.rank-schedule) > span:first-child { grid-column: 2; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-meta { column-gap: 8px; font-size: 14px; }
+.task-overview .ranked-list:not(.ranked-grid) .rank-main strong { font-size: 17px; }
+.main { min-height: 100dvh; }
+
+/* Timeline, forms and calendar */
+.timeline { border-left-width: 1px; border-left-color: var(--border); }
+.timeline-tick::before { width: 5px; height: 5px; top: -2px; left: -1px; }
+.timeline-tick button { color: var(--muted); font-weight: 600; }
+.editor-field { display: block; }
+.editor-field > svg { display: none; }
+.editor-form { gap: 12px; }
+.field-label { font-size: 15px; margin-bottom: 5px; }
+.source-buttons { display: flex; gap: 8px; margin-bottom: 12px; }
+.source-buttons button { border: 0; background: var(--surface); padding: 4px 10px; }
+.source-buttons svg { width: 17px; height: 17px; }
+.calendar-grid, .calendar-grid > * { border-color: #EDF2F7; }
+.timer-face strong { font-size: clamp(52px, 15vw, 64px); }
+.execution-actions .achieve { min-width: 160px; height: 56px; font-size: 20px; }
+@media (max-width: 360px) {
+  .task-overview .ranked-list:not(.ranked-grid) .rank-main { padding-inline: 12px 6px; }
+  .task-overview .ranked-list:not(.ranked-grid) .rank-meta { font-size: 12px; }
+  .featured-task .rank-meta > span > span { font-size: 26px; }
+}

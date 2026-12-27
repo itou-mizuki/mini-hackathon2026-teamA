@@ -376,18 +376,12 @@ function Workspace({ user, mode, changeMode, logout }) {
   const [invite, setInvite] = useState('')
   return <div className="app-shell">
     <main className="main">
-      <header className="utility-bar"><span className="wordmark"><Icon name="train" size={18}/>CommuteTask</span>
-        <details ref={menu} className="utility-menu"><summary aria-label="その他の機能"><Icon name="menu"/></summary>
-          <div><button onClick={() => navigate('community')}>コミュニティ</button>
-            <button onClick={() => navigate('bell')}>通知{unread ? ' (' + unread + ')' : ''}</button>{canSwitchMode && <ModePicker mode={mode} change={changeMode}/>}<button onClick={logout}>ログアウト</button></div>
-        </details>
-      </header>
       <div className="content">
         {error && <div className="error" role="alert">{error} <button className="text-button" onClick={refresh}>再読み込み</button></div>}
         {loading && <p className="loading" role="status">読み込み中…</p>}
         {page === 'home' && <Today date={date} tasks={data.tasks} schedule={todaySchedule} now={now} onCalendar={() => navigate('calendar')} onEvent={openEvent} add={() => edit('tasks')} addEvent={addEvent}/>}
         {page === 'tasks' && <>
-          <header className="screen-heading"><h1>タスク一覧</h1><div className="task-header-actions">
+          <header className="screen-heading"><h1>タスク</h1><div className="task-header-actions">
             <TaskViewMenu layout={taskLayout} onChange={changeTaskLayout}/>
             <button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={toggleOrdering}><Icon name="sort"/></button>
             <button className="icon-button" aria-label="タスクを追加" onClick={addTask}><Icon name="plus"/></button>
@@ -445,6 +439,12 @@ function Workspace({ user, mode, changeMode, logout }) {
           </section>
         </>}
       </div>
+      <footer className="workspace-tools">
+        <details ref={menu} className="utility-menu"><summary aria-label="その他の機能"><Icon name="menu" size={20}/>その他の機能</summary>
+          <div><button onClick={() => navigate('community')}>コミュニティ</button>
+            <button onClick={() => navigate('bell')}>通知{unread ? ' (' + unread + ')' : ''}</button>{canSwitchMode && <ModePicker mode={mode} change={changeMode}/>}<button onClick={logout}>ログアウト</button></div>
+        </details>
+      </footer>
     </main>
     {nav}
     {modal && ['notes','communities','events'].includes(modal.type) && <EntityEditor key={modal.type + (modal.item?.id || 'new')} type={modal.type} item={modal.item} data={data} close={close} save={save} remove={remove} convertNote={convertNote}/>}
