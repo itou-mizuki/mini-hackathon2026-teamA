@@ -38,6 +38,12 @@ export const minutesAt = time => Number(time.slice(0, 2)) * 60 + Number(time.sli
 export const clockAt = minutes => [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
 export const duration = event => minutesAt(event.end_time) - minutesAt(event.start_time)
 export const commute = event => !event.task_id && /^(移動|通学|電車)(?:$|[\s：:（(])/.test(event.title)
+export function activeCommute(events, now) {
+  const local = nowInJapan(now)
+  const minute = minutesAt(local.slice(11, 16))
+  return events.find(event => event.date === local.slice(0, 10) && commute(event)
+    && minutesAt(event.start_time) <= minute && minute < minutesAt(event.end_time))
+}
 export const shortTitle = (title, length = 10) => {
   const chars = Array.from(title)
   return chars.length > length ? chars.slice(0, length).join('') + '…' : title

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
+import { CommunityDot } from './CommunityDot'
 import { request } from './api'
-import { clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, remainingLabel, shortTitle, urgency } from './schedule'
+import { activeCommute, clockAt, commute, dateHeading, duration, layoutDay, minutesAt, nowInJapan, remainingLabel, shortTitle, urgency } from './schedule'
 
 export function useSchedule(path, revision) {
   const [result, setResult] = useState(null)
@@ -71,7 +72,7 @@ export function Today({ date, tasks, now, schedule, onCalendar, onEvent, add, ad
             onClick={() => onEvent(event, data.events)} aria-label={`${task?.title || event.title} ${event.start_time}–${event.end_time}`}>
             <span className={`timeline-event urgency-${urgency(task?.due_at, now)} ${task?.is_completed ? 'event-done' : ''}`}
               style={{ top: (from - targetStart) * scale, height: (until - from) * scale }}>
-              <strong>{task?.title || event.title}</strong>{until - from >= 16 && <EventTime event={event}/>}
+              <strong className="community-title"><CommunityDot community={task?.community}/><span>{task?.title || event.title}</span></strong>{until - from >= 16 && <EventTime event={event}/>}
             </span>
           </button>
         })}
@@ -88,12 +89,12 @@ export function TaskCards({ tasks, now, editingOrder, move, onTask, emptyAction,
       {!completed && <button className="primary" onClick={emptyAction}>最初のタスクを登録</button>}
     </section>}
     {tasks.map((task, index) => <div key={task.id} className={`rank-card urgency-${urgency(task.due_at, now)} ${task.is_completed ? 'event-done' : ''}`}>
+      <span className="rank-number" aria-label={'順位 ' + (index + 1)}>{index + 1}</span>
       <button className="rank-main" onClick={() => onTask(task)} aria-label={task.title}>
-        <strong>{shortTitle(task.title)}</strong>
+        <strong className="community-title"><CommunityDot community={task.community}/><span>{shortTitle(task.title)}</span></strong>
         <span className="rank-meta"><span><Icon name="calendar" size={15}/>{remainingLabel(task.due_at, now)}</span>
           <span><Icon name="clock" size={15}/>{task.estimated_minutes ? task.estimated_minutes + '分' : '時間未設定'}</span></span>
       </button>
-      <span className="rank-number" aria-label={'順位 ' + (index + 1)}>{index + 1}</span>
       {editingOrder && <div className="rank-controls">
         <button aria-label={task.title + 'を上へ'} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
         <button aria-label={task.title + 'を下へ'} disabled={index === tasks.length - 1} onClick={() => move(index, 1)}>↓</button>
@@ -102,7 +103,20 @@ export function TaskCards({ tasks, now, editingOrder, move, onTask, emptyAction,
   </div>
 }
 
-export function Execution({ task, event, events, close, complete }) {
+const skyline = {
+  far: 'M0 120V92H26V71H57V80H89V48H129V69H151V62H184V94H216V74H245V48H271V59H297V82H325V70H354V88H379V61H408V78H447V91H480V120Z',
+  near: 'M0 120V104H29V79H67V58H94V86H130V96H165V69H191V39H216V69H230V100H264V81H306V92H347V56H373V65H397V90H419V78H448V101H480V120Z',
+}
+
+function TrainScenery() {
+  return <div className="train-scenery" aria-hidden="true">
+    {Object.entries(skyline).map(([layer, path]) => <svg className={'train-scenery-' + layer} key={layer} viewBox="0 0 960 120" preserveAspectRatio="none">
+      <path d={path}/><path d={path} transform="translate(480 0)"/>
+    </svg>)}
+  </div>
+}
+
+export function Execution({ task, event, todayEvents, close, complete }) {
   const total = event ? duration(event) * 60 : (task.estimated_minutes || 0) * 60
   const [remaining, setRemaining] = useState(total)
   const [end, setEnd] = useState(() => Date.now() + total * 1000)
@@ -114,14 +128,13 @@ export function Execution({ task, event, events, close, complete }) {
   }, [])
   useEffect(() => {
     if (status !== 'done') return
-    const timer = setTimeout(close, 650)
+    const timer = setTimeout(close, 1100)
     return () => clearTimeout(timer)
   }, [status, close])
   const left = end === null || status === 'done' ? remaining : Math.max(0, Math.ceil((end - now) / 1000))
   const label = [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, '0')).join(':')
   const minuteNow = minutesAt(nowInJapan(now).slice(11, 16))
-  const currentDate = nowInJapan(now).slice(0, 10)
-  const ride = events.find(e => e.date === currentDate && commute(e) && minutesAt(e.start_time) <= minuteNow && minutesAt(e.end_time) > minuteNow)
+  const ride = activeCommute(todayEvents, now)
   function toggle() {
     setRemaining(left)
     setEnd(end === null ? Date.now() + left * 1000 : null)
@@ -135,11 +148,12 @@ export function Execution({ task, event, events, close, complete }) {
     } catch { setStatus('error') }
   }
   return <section className="execution" role="dialog" aria-modal="true" aria-label="タスクを終わらせる">
+    {ride && <TrainScenery/>}
     <header className="screen-heading"><button className="back-button" onClick={close} aria-label="戻る"><Icon name="back"/></button><h1>タスクを終わらせる</h1></header>
     <h2>{task.title}</h2>
     {event ? <EventTime event={event}/> : <p>実行予定なし{total > 0 ? '（' + total / 60 + '分）' : ''}</p>}
     <div className={`timer ${left <= 60 && total > 0 ? 'timer-final' : ''} ${status === 'done' ? 'celebrate' : ''}`} style={{ '--remaining': (total ? left / total : 0) * 100 + '%' }}>
-      <div className="timer-face"><span>{status === 'done' ? '達成しました' : '残り'}</span><strong>{total ? label : '—'}</strong></div>
+      <div className="timer-face">{status === 'done' ? <div className="completion" role="status"><Icon name="tasks" size={45}/><span>タスク達成！</span></div> : <><span>残り</span><strong>{total ? label : '—'}</strong></>}</div>
     </div>
     <div className="execution-actions"><button className="pause" disabled={!left || status === 'done'} aria-label={end === null ? '再開' : '一時停止'} onClick={toggle}><Icon name={end === null ? 'play' : 'pause'}/></button>
       <button className="achieve" disabled={status === 'saving' || status === 'done'} onClick={finish}><Icon name="tasks"/>{status === 'saving' ? '保存中…' : '達成'}</button></div>

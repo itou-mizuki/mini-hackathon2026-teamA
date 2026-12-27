@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { getMode, send } from './api'
 import { Icon } from './icons'
+import { CommunityDot } from './CommunityDot'
 import { dueTimestamp, nowInJapan, urgency } from './schedule'
 
 function Field({ icon, label, children }) {
@@ -24,6 +25,8 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
   const [ideas, setIdeas] = useState(null)
   const [communityName, setCommunityName] = useState('')
   const [newCommunity, setNewCommunity] = useState(null)
+  const selectedCommunity = data.communities.find(community => String(community.id) === String(form.community))
+    || (String(newCommunity?.id) === String(form.community) ? newCommunity : null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const canMove = !task?.created_by || task.created_by.id === user.id
@@ -90,11 +93,11 @@ export function TaskEditor({ task, initialCommunity, draftNote, data, user, clos
     </section>}
     <form id={formId} className="editor-form" onSubmit={submit}>
       <Field icon="pen" label="タイトル"><input aria-label="タイトル" required maxLength={100} placeholder="タスク名を入力" {...bind('title')}/></Field>
-      <Field icon="community" label="コミュニティ"><select aria-label="コミュニティ" disabled={!canMove} {...bind('community')}>
+      <Field icon="community" label="コミュニティ"><div className={selectedCommunity ? 'community-select has-dot' : 'community-select'}><CommunityDot community={selectedCommunity}/><select aria-label="コミュニティ" disabled={!canMove} {...bind('community')}>
         <option value="">個人</option>{data.communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         {newCommunity && !data.communities.some(c => c.id === newCommunity.id) && <option value={newCommunity.id}>{newCommunity.name}</option>}
         <option value="new">＋ 新規追加</option>
-      </select>
+      </select></div>
         {form.community === 'new' && <div className="inline-fields"><input aria-label="新しいコミュニティ名" maxLength={50} value={communityName} onChange={e => setCommunityName(e.target.value)}/><button type="button" className="secondary" disabled={busy || !communityName.trim()} onClick={() => run(async () => {
           const { data: created } = await send('/communities', 'POST', { name: communityName.trim() })
           setNewCommunity(created); update('community', created.id)

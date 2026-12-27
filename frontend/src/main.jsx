@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
+import { CommunityDot } from './CommunityDot'
 import { canSwitchMode, getMode, setMode, getToken, setToken, request, send, listAll } from './api'
 import { Today, TaskCards, Execution, EventTime, useSchedule } from './commute'
 import { TaskEditor } from './taskEditor'
@@ -160,12 +161,12 @@ function Suggestions({ note, close, refresh }) {
   </Modal>
 }
 
-function Calendar({ tasks, edit, revision, onEvent, currentDate }) {
+function Calendar({ tasks, edit, revision, onEvent, currentDate, now }) {
   const [date, setDate] = useState(currentDate)
   const [month, setMonth] = useState(currentDate.slice(0, 7))
   const monthly = useSchedule('/calendar/month?month=' + month, revision)
   const daily = useSchedule('/calendar/day?date=' + date, revision)
-  const title = event => tasks.find(t => t.id === event.task_id)?.title || event.title
+  const taskFor = event => tasks.find(task => task.id === event.task_id)
   const move = amount => {
     const [y, m] = month.split('-').map(Number)
     const d = new Date(Date.UTC(y, m - 1 + amount, 1)).toISOString().slice(0, 10)
@@ -181,9 +182,12 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate }) {
       {Array.from({ length: offset }, (_, i) => <span key={'blank' + i}/>)}
       {monthly.data.days.map(d => {
         const preview = d.events.find(event => event.task_id) || d.events[0]
+        const task = preview && taskFor(preview)
         return <button key={d.date} className={'calendar-day ' + (date === d.date ? 'selected' : '')} onClick={() => setDate(d.date)} aria-pressed={date === d.date}>
           <span className="date-number">{Number(d.date.slice(-2))}</span>
-          {preview && <span className="calendar-chip">{shortTitle(title(preview), 5)}</span>}
+          {preview && <span className={`calendar-chip community-title urgency-${urgency(task?.due_at, now)}`}>
+            <CommunityDot community={task?.community}/><span>{shortTitle(task?.title || preview.title, 5)}</span>
+          </span>}
           {d.events.length > 1 && <small>+{d.events.length - 1}件</small>}
         </button>
       })}
@@ -191,7 +195,12 @@ function Calendar({ tasks, edit, revision, onEvent, currentDate }) {
     <section className="day-panel"><div className="section-heading"><h2>{dateHeading(date)}</h2><button className="icon-button" aria-label="予定を追加" onClick={() => edit('events', { date })}><Icon name="plus"/></button></div>
       {daily.error && <p className="error" role="alert">{daily.error}</p>}
       {!daily.data && !daily.error && <p role="status">読み込み中…</p>}
-      {daily.data?.events.map(event => <button className="day-event" key={event.id} onClick={() => onEvent(event, daily.data.events)}><strong>{title(event)}</strong><EventTime event={event}/></button>)}
+      {daily.data?.events.map(event => {
+        const task = taskFor(event)
+        return <button className={`day-event urgency-${urgency(task?.due_at, now)}`} key={event.id} onClick={() => onEvent(event, daily.data.events)}>
+          <strong className="community-title"><CommunityDot community={task?.community}/><span>{task?.title || event.title}</span></strong><EventTime event={event}/>
+        </button>
+      })}
       {daily.data?.events.length === 0 && <p className="empty">実行予定はありません。</p>}
     </section>
   </>
@@ -320,7 +329,7 @@ function Workspace({ user, mode, changeMode, logout }) {
     const time = nowInJapan(now).slice(11, 16)
     const slots = events.filter(e => e.task_id === task.id)
     const current = slots.find(e => e.start_time <= time && time < e.end_time) || slots.find(e => e.start_time >= time) || slots.at(-1)
-    setModal({ type: 'execution', task, item: event || current, events })
+    setModal({ type: 'execution', task, item: event || current })
   }
   function schedule(task) {
     const start = minutesAt(nowInJapan(now).slice(11, 16))
@@ -353,13 +362,16 @@ function Workspace({ user, mode, changeMode, logout }) {
         {page === 'tasks' && <>
           <header className="screen-heading"><h1>タスク一覧</h1><div className="inline-fields"><button className="icon-button" aria-label="順位を調整" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}><Icon name="sort"/></button><button className="icon-button" aria-label="タスクを追加" onClick={addTask}><Icon name="plus"/></button></div></header>
           <div className="community-tabs" aria-label="コミュニティ">
-            {[['all', 'すべて'], ...data.communities.map(c => [String(c.id), c.name])].map(([id, name]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{name}</button>)}
+            <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>すべて</button>
+            {data.communities.map(community => <button key={community.id} aria-pressed={filter === String(community.id)} onClick={() => setFilter(String(community.id))}>
+              <CommunityDot community={community}/>{community.name}
+            </button>)}
           </div>
           {ordering && <button className="text-button" onClick={() => storeOrder([])}>自動順位に戻す</button>}
           {(!loading || visible.length > 0) && <TaskCards tasks={visible} now={now} editingOrder={ordering} move={move} onTask={task => edit('tasks', task)} emptyAction={addTask} completed={completed}/>}
           <button className="text-button completed-switch" onClick={() => showCompleted(!completed)}>{completed ? '未完了を見る' : '完了済みを見る'}</button>
         </>}
-        {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent}/>}
+        {page === 'calendar' && <Calendar tasks={data.tasks} currentDate={date} edit={edit} revision={revision} onEvent={openEvent} now={now}/>}
         {(page === 'memo' || page === 'community') && (() => {
           const type = page === 'memo' ? 'notes' : 'communities'
           const label = page === 'memo' ? 'メモ' : 'コミュニティ'
@@ -377,7 +389,7 @@ function Workspace({ user, mode, changeMode, logout }) {
                   <button className="text-button memo-ai" onClick={() => setModal({ type: 'suggestions', item })}>AIで分解</button>
                 </div>
               </> : <>
-                <div className="section-heading"><div className="card-heading"><Icon name={page}/><button className="card-title" onClick={() => viewCommunityTasks(item)}>{item.name}</button></div>
+                <div className="section-heading"><div className="card-heading"><CommunityDot community={item}/><button className="card-title" onClick={() => viewCommunityTasks(item)}>{item.name}</button></div>
                   <span className="community-count">未完了 {data.tasks.filter(task => !task.is_completed && task.community?.id === item.id).length}件</span>
                 </div><div className="card-actions">
                 {item.role === 'owner' && <button className="secondary" aria-label={item.name + 'を編集'} onClick={() => edit(type, item)}>編集</button>}
@@ -411,7 +423,7 @@ function Workspace({ user, mode, changeMode, logout }) {
         <button className="secondary" onClick={() => edit('events', modal.item)}>予定を編集</button>
       </div>
     </Modal>}
-    {modal?.type === 'execution' && <div className="screen-overlay execution-overlay"><Execution task={modal.task} event={modal.item} events={modal.events} close={close} complete={task => setCompleted(task, true)}/></div>}
+    {modal?.type === 'execution' && <div className="screen-overlay execution-overlay"><Execution task={modal.task} event={modal.item} todayEvents={todaySchedule.data?.events || []} close={close} complete={task => setCompleted(task, true)}/></div>}
     {modal?.type === 'suggestions' && <Suggestions note={modal.item} close={() => setModal(null)} refresh={refresh}/>}
     {modal?.type === 'detail' && <CommunityDetail item={modal.item} user={user} close={() => setModal(null)} edit={edit} refresh={refresh}/>}
   </div>

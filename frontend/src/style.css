@@ -78,22 +78,29 @@ p { overflow-wrap: anywhere; }
 .urgency-3 { background: color-mix(in srgb, var(--medium) 36%, white); color: var(--ink); }
 .urgency-4 { background: var(--medium); color: var(--ink); }
 .urgency-5 { background: var(--blue); color: white; }
+.community-dot { display: inline-block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--community-color); }
+.urgency-5 .community-dot, .community-tabs button[aria-pressed=true] .community-dot { outline: 1px solid white; }
+.community-title, .timeline-event .community-title, .rank-main .community-title { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.community-title > span:not(.community-dot) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.community-select { position: relative; }
+.community-select > .community-dot { position: absolute; z-index: 1; top: 50%; left: 11px; transform: translateY(-50%); pointer-events: none; }
+.community-select.has-dot select { padding-left: 25px; }
 .event-done strong { text-decoration: line-through; }
 .community-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding: 2px; }
-.community-tabs button { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--deep); font-size: 13px; font-weight: 750; }
+.community-tabs button { flex: none; min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--deep); font-size: 13px; font-weight: 750; }
 .community-tabs button[aria-pressed=true] { color: white; background: var(--blue); border-color: var(--blue); }
 .ranked-list { display: grid; gap: 9px; }
-.rank-card { display: flex; align-items: center; border-radius: var(--radius); padding-right: 12px; gap: 8px; min-height: 62px; }
+.rank-card { display: flex; align-items: center; border-radius: var(--radius); padding-right: 8px; min-height: 62px; }
 .rank-card.urgency-4 { background: #C1DFF8; }
 .rank-card.urgency-3 { background: #D3E9FA; }
 .rank-card.urgency-2 { background: #E4F2FC; }
 .rank-card.urgency-1 { background: #F0F7FD; }
 .rank-card.urgency-5 button:focus-visible { outline-color: white; outline-offset: -3px; }
-.rank-main { flex: 1; min-width: 0; text-align: left; padding: 8px 12px; min-height: 56px; border-radius: var(--radius); }
+.rank-main { flex: 1; min-width: 0; text-align: left; padding: 8px 4px; min-height: 56px; border-radius: var(--radius); }
 .rank-main strong { display: block; font-size: 16px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank-meta, .rank-meta > span { display: flex; align-items: center; gap: 5px; }
 .rank-meta { flex-wrap: wrap; gap: 7px 13px; margin-top: 4px; font-size: 12px; font-weight: 650; }
-.rank-number { width: 29px; height: 29px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; font-weight: 750; flex-shrink: 0; }
+.rank-number { width: 34px; text-align: center; font-weight: 750; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .rank-controls { display: flex; }
 .rank-controls button { min-width: 44px; min-height: 44px; font-size: 19px; }
 .completed-switch { margin-top: 8px; }
@@ -106,12 +113,12 @@ p { overflow-wrap: anywhere; }
 .date-number { min-width: 23px; padding: 2px; border-radius: 50%; }
 .calendar-day.selected { background: var(--light); }
 .calendar-day.selected .date-number { background: var(--blue); color: white; }
-.calendar-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 3px; border-radius: 4px; color: var(--deep); background: var(--light); font-size: 10px; }
-.calendar-day.selected .calendar-chip { background: color-mix(in srgb, var(--medium) 40%, white); }
+.calendar-chip.community-title { max-width: 100%; gap: 2px; padding: 1px 2px; border-radius: 4px; font-size: 10px; }
+.calendar-chip .community-dot { flex-basis: 6px; width: 6px; height: 6px; }
 .day-panel { margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px 8px; }
 .day-event, .notice { min-height: 44px; width: 100%; padding: 6px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; border-top: 1px solid var(--border); }
-.day-event { background: var(--light); font-size: 12px; flex-wrap: wrap; }
-.day-event span { flex-shrink: 0; }
+.day-event { font-size: 12px; flex-wrap: wrap; }
+.day-event > span { flex-shrink: 0; }
 .day-event strong { overflow-wrap: anywhere; }
 .screen-overlay { position: fixed; z-index: 10; inset: 0; background: color-mix(in srgb, var(--deep) 22%, transparent); overflow: auto; }
 body:has(.screen-overlay) { overflow: hidden; }
@@ -146,7 +153,12 @@ textarea { resize: vertical; }
 .source-panel label, .advanced-task label { display: grid; gap: 4px; margin: 6px 0; font-size: 13px; }
 .source-panel img { max-height: 190px; object-fit: contain; }
 .task-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.execution { background: var(--deep); color: white; text-align: center; }
+.execution { position: relative; isolation: isolate; overflow: hidden; background: var(--deep); color: white; text-align: center; }
+.train-scenery { position: absolute; z-index: -1; inset-inline: 0; bottom: 0; height: 33%; pointer-events: none; overflow: hidden; }
+.train-scenery svg { display: block; position: absolute; bottom: 0; width: 200%; height: 100%; fill: var(--light); animation: scenery-pass linear infinite; }
+.train-scenery .train-scenery-far { opacity: .09; animation-duration: 54s; }
+.train-scenery .train-scenery-near { opacity: .13; height: 74%; fill: var(--medium); animation-duration: 27s; }
+@keyframes scenery-pass { to { transform: translateX(-50%); } }
 .execution .back-button { color: white; }
 .execution .back-button:hover { background: var(--blue); }
 .execution h2 { margin: 18px 0 6px; font-size: 25px; overflow-wrap: anywhere; }
@@ -155,6 +167,8 @@ textarea { resize: vertical; }
 .timer-face { position: absolute; inset: 18px; border-radius: 50%; display: grid; align-content: center; background: var(--deep); }
 .timer-face strong { font-size: clamp(43px, 12vw, 58px); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .timer-final .timer-face strong { color: var(--light); font-weight: 900; }
+.timer-final::before { background: conic-gradient(white var(--remaining), var(--deep) 0); }
+.completion { display: grid; justify-items: center; gap: 8px; color: white; font-size: 19px; font-weight: 800; }
 .timer-final { background: repeating-conic-gradient(var(--light) 0deg 2deg, transparent 2deg 5deg); }
 .execution-actions { display: flex; align-items: center; justify-content: center; gap: 20px; }
 .pause, .achieve { display: inline-flex; justify-content: center; align-items: center; gap: 8px; height: 52px; border-radius: 28px; font-weight: 800; }
@@ -204,4 +218,6 @@ textarea { resize: vertical; }
   body { background: var(--light); }
   .app-shell { border-inline: 1px solid var(--border); }
 }
-@media (prefers-reduced-motion: reduce) { .celebrate { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .celebrate, .train-scenery svg { animation: none; }
+}

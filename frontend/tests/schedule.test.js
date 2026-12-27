@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dueTimestamp, layoutDay, rankedTasks, urgency } from '../src/schedule.js'
+import { activeCommute, dueTimestamp, layoutDay, rankedTasks, urgency } from '../src/schedule.js'
+import { communityColor } from '../src/communityColor.js'
+
+test('community colors depend on shared API identity instead of list position', () => {
+  assert.equal(communityColor({ id: 1, name: '大学' }), '#D99A32')
+  assert.equal(communityColor({ id: 2, name: 'POSSE' }), '#299B77')
+  assert.equal(communityColor({ id: 3, name: '合唱サークル' }), '#9671CA')
+  assert.equal(communityColor({ id: 42, name: '新しい分類' }), communityColor({ id: 42, name: '分類を改名' }))
+  assert.equal(communityColor(null), null)
+})
+
+test('scenery has an active commute only inside the current local travel slot', () => {
+  const ride = { title: '移動', date: '2026-12-27', start_time: '08:00', end_time: '09:00' }
+  const at = time => Date.parse('2026-12-27T' + time + ':00+09:00')
+  assert.equal(activeCommute([ride], at('07:59')), undefined)
+  assert.equal(activeCommute([ride], at('08:00')), ride)
+  assert.equal(activeCommute([ride], at('09:00')), undefined)
+  assert.equal(activeCommute([{ ...ride, date: '2026-12-26' }], at('08:30')), undefined)
+  assert.equal(activeCommute([{ ...ride, task_id: 2 }], at('08:30')), undefined)
+})
 
 test('urgency changes at deadline boundaries and leaves saved manual order intact', () => {
   const now = Date.parse('2026-12-27T09:00:00+09:00')
